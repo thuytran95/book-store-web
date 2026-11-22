@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
 import {
   Sheet,
   SheetContent,
@@ -14,7 +13,6 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { homeContent } from "@/config/home";
-import { useCategories } from "@/features/catalog/hooks";
 import { useCart } from "@/features/cart/hooks";
 import { formatVnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -28,8 +26,6 @@ function HeaderSearchForm({
   onDone?: () => void;
 }) {
   const router = useRouter();
-  const { data: categories } = useCategories();
-  const [category, setCategory] = useState("");
   const [text, setText] = useState("");
 
   return (
@@ -44,34 +40,20 @@ function HeaderSearchForm({
         const params = new URLSearchParams();
         const t = text.trim();
         if (t) params.set("text", t);
-        if (category) params.set("category", category);
         router.push(params.size ? `/books?${params}` : "/books");
         onDone?.();
       }}
     >
-      <NativeSelect
-        aria-label="Thể loại"
-        value={category}
-        onChange={(e) => setCategory(e.target.value)}
-        className="max-w-[11rem] border-0 border-r border-black/40 bg-gray-50 text-xs font-semibold"
-      >
-        <option value="">Tất cả thể loại</option>
-        {categories?.map((c) => (
-          <option key={c.id} value={c.slug}>
-            {c.name}
-          </option>
-        ))}
-      </NativeSelect>
       <Input
         aria-label="Tìm sách"
-        placeholder="Tìm tựa sách xưa, tác giả, năm in, thủ bản quý..."
+        placeholder="Tìm theo tên sách hoặc tác giả..."
         value={text}
         onChange={(e) => setText(e.target.value)}
-        className="flex-1 border-0 shadow-none focus-visible:ring-0"
+        className="flex-1 border-0 pl-5 shadow-none focus-visible:ring-0"
       />
       <Button
         type="submit"
-        className="rounded-none bg-primary px-6 hover:bg-primary-container"
+        className="rounded-none bg-primary border-none hover:bg-primary-container"
       >
         <MaterialIcon name="search" className="text-lg text-white" />
         <span className="sr-only">Tìm kiếm</span>

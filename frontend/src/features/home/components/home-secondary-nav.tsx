@@ -69,9 +69,6 @@ export function HomeSecondaryNav() {
             <Link href="/books" className="hover:text-primary">
               Kho sách
             </Link>
-            <Link href={section("tac-gia")} className="hover:text-primary">
-              Tác giả tiêu biểu
-            </Link>
             <Link href={section("khong-gian")} className="hover:text-primary">
               Về cửa hàng
             </Link>

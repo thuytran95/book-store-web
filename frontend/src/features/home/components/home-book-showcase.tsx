@@ -17,11 +17,12 @@ type Props = {
   initialTabId?: HomeBookTabId;
 };
 
-export function HomeBookShowcase({ initialBooks, initialTabId = "featured" }: Props) {
-  const { tabs, activeTabId, setActiveTabId, books, total, isFetching } = useHomeBookTabs(
-    initialTabId,
-    initialBooks,
-  );
+export function HomeBookShowcase({
+  initialBooks,
+  initialTabId = "featured",
+}: Props) {
+  const { tabs, activeTabId, setActiveTabId, books, total, isFetching } =
+    useHomeBookTabs(initialTabId, initialBooks);
   const { showcase } = homeContent;
 
   return (
@@ -32,7 +33,9 @@ export function HomeBookShowcase({ initialBooks, initialTabId = "featured" }: Pr
             <span className="text-xs font-bold tracking-wider text-accent-warm uppercase">
               {showcase.eyebrow}
             </span>
-            <h2 className="text-2xl font-extrabold text-gray-900 lg:text-3xl">{showcase.title}</h2>
+            <h2 className="text-2xl font-extrabold text-gray-900 lg:text-3xl">
+              {showcase.title}
+            </h2>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 rounded-full bg-gray-100 p-1.5 text-xs font-bold">
             {tabs.map((tab) => (
@@ -55,7 +58,9 @@ export function HomeBookShowcase({ initialBooks, initialTabId = "featured" }: Pr
 
         <div className="relative grid grid-cols-1 gap-6 pt-8 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
           {isFetching && books.length === 0
-            ? Array.from({ length: 8 }, (_, i) => <HomeBookCardSkeleton key={i} />)
+            ? Array.from({ length: 8 }, (_, i) => (
+                <HomeBookCardSkeleton key={i} />
+              ))
             : null}
           {!isFetching && books.length === 0 ? (
             <div className="col-span-full">
@@ -76,7 +81,10 @@ export function HomeBookShowcase({ initialBooks, initialTabId = "featured" }: Pr
             books.map((book) => <HomeBookCard key={book.id} book={book} />)
           )}
           {isFetching && books.length > 0 && (
-            <div className="pointer-events-none absolute inset-0 rounded-xl bg-white/40" aria-hidden />
+            <div
+              className="pointer-events-none absolute inset-0 rounded-xl bg-white/40"
+              aria-hidden
+            />
           )}
         </div>
 
@@ -86,7 +94,6 @@ export function HomeBookShowcase({ initialBooks, initialTabId = "featured" }: Pr
             className="inline-flex items-center gap-2 rounded-full border border-black bg-white px-8 py-3 text-sm font-bold text-primary shadow-sm transition-colors hover:bg-gray-50"
           >
             {showcase.viewAllLabel}
-            {total > 0 ? ` (${total} cuốn)` : ""}
             <MaterialIcon name="arrow_forward" className="text-base" />
           </Link>
         </div>

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { homeContent } from "@/config/home";
 import { getHomeData } from "@/features/catalog/server";
-import { FeaturedAuthors } from "@/features/home/components/featured-authors";
 import { HomeBookShowcase } from "@/features/home/components/home-book-showcase";
 import { HomeHero } from "@/features/home/components/home-hero";
 import { NewsletterForm } from "@/features/home/components/newsletter-form";
@@ -31,7 +30,6 @@ export default async function HomePage() {
       <TrustPillars items={[...homeContent.trustPillars]} />
       <HomeBookShowcase initialBooks={defaultTabBooks} />
       <PromoBanners banners={[...homeContent.promoBanners]} />
-      <FeaturedAuthors authors={[...homeContent.featuredAuthors]} />
       <StoreExperience content={homeContent.storeSection} />
       <NewsletterForm />
     </div>

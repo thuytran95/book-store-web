@@ -36,14 +36,6 @@ export type PromoBanner = {
   coverAlt: string;
 };
 
-export type FeaturedAuthor = {
-  name: string;
-  tagline: string;
-  bookCountLabel: string;
-  portraitUrl: string;
-  searchQuery: string;
-};
-
 export type StoreSection = {
   eyebrow: string;
   title: string;
@@ -168,48 +160,6 @@ export const homeContent = {
       coverAlt: "Bộ sưu tập địa chí sách cổ",
     },
   ] satisfies PromoBanner[],
-  featuredAuthors: [
-    {
-      name: "Vũ Trọng Phụng",
-      tagline: "Ông vua phóng sự đất Bắc",
-      bookCountLabel: "14 tác phẩm sẵn có",
-      portraitUrl:
-        "https://lh3.googleusercontent.com/aida-public/AB6AXuAPtt21TjuCJ7TpgrnXD1WlHBA7GjScu_maQ_d3yzBswVAoS2ENkfKGYmaOr9XssQ4iMD-SvGP_GmnCG-aaAjiKvW0zMwC0Ov1ZStnNE22n00LLb_8Gaz5ec302n-QSuxlm7ps8DcDrrAnny1vRJ-jONY7DY09-6iJrePXJvIaRi1Nf3etNioE8BX5hF1qAWCliX9uJddyXBeQ4wISkZl5PP8JUt-jZLZsDxvZYlQoD",
-      searchQuery: "Vũ Trọng Phụng",
-    },
-    {
-      name: "Nam Cao",
-      tagline: "Bậc thầy văn học hiện thực",
-      bookCountLabel: "18 tác phẩm sẵn có",
-      portraitUrl:
-        "https://lh3.googleusercontent.com/aida-public/AB6AXuDVo16aw51HvVud4jGHHZwkWwizgD9YxiiPc-G5ZO9WuxKapTFpHN1Ks7om7wqHJDoUb_uRgmMBQcnOstnWNoNKgj6JurFpN1Vbfum5Hq6RTBnHl5EF0uCgBmHfRW2QlZ3J2QXlRuEYVEZ7x1QpLe19XORMOGM3nrgXHypZOdGFIzHPZclIz7G_-6ONT6xXQbOyssLgaGrQhu6C5yWbJMtW7zMWHBUy7eWZetJZJPm2",
-      searchQuery: "Nam Cao",
-    },
-    {
-      name: "Thạch Lam",
-      tagline: "Gió đầu mùa & Hà Nội 36 phố",
-      bookCountLabel: "11 tác phẩm sẵn có",
-      portraitUrl:
-        "https://lh3.googleusercontent.com/aida-public/AB6AXuC6S5mskCLuE0IM5aaI_OBBbnwfXq4pXhobig67koZ3FTquXNGns3iWcuSMH9iZi-_c2U-s-1FHQeSw5eNJOmfQy-0iECcT5K7vC945_8GpW3mjOLjtsNCTdV4mCnTxThkBbv_cAPDg1E87ym9iv0HKys8XZ64xnoDHTwgNfATOs_L1_6QJPyG6ntPrKWYEPFHLLr0bniUTMqi3gDUOFUFCmgM4D08DKuF0Q6nIfDyV",
-      searchQuery: "Thạch Lam",
-    },
-    {
-      name: "Tô Hoài",
-      tagline: "Cây bút lớn thế kỷ 20",
-      bookCountLabel: "22 tác phẩm sẵn có",
-      portraitUrl:
-        "https://lh3.googleusercontent.com/aida-public/AB6AXuBLcU3OPkrSn_UZY_cDVQO8wIAYxthjpa0bpt3bfMAvzRqBES7_neEnHhdu3jSGIsmHygY5Tjn8XD953TvzZuFAatTaWi_bB95VVyhLwDqnSdlvzdkFolTYgJ3UT67ffNDSoJBWpUirsPLVvS_RO9Q_lWi0V7lFaNXFkOn4-1vop2PxTPvattSLLw9qCKoZYUgONaxNn4wNhjcFOxSWKPyJAyiAmDDQOVCI_DEEI_jE",
-      searchQuery: "Tô Hoài",
-    },
-    {
-      name: "Ernest Hemingway",
-      tagline: "Bản dịch kinh điển miền Bắc",
-      bookCountLabel: "9 bản in hiếm",
-      portraitUrl:
-        "https://lh3.googleusercontent.com/aida-public/AB6AXuCv1clLvGQZaUQqWVb8Iw2H1We0VyB3_vyGqvCpYoD-nuyZk9etoIyi4Nmm_WPvhKx8RI7_hTfKRjLuCIe1t-cm3Wf0i7tOFeGlCDE98ZjI08dFr9PewbZeMdNym83Iqho7V092_N6BglOB1uOf7yUt-FIzl_-VJvoJ2gLgOyQ99WyyNIo8TE9Ce9c_1oDyzLk-85-ULdUQdCZ7DkWXdC5IclgQGtaNWcrmDamUtHhJ",
-      searchQuery: "Hemingway",
-    },
-  ] satisfies FeaturedAuthor[],
   storeSection: {
     eyebrow: "Không gian di sản giữa lòng phố cổ",
     title: "Chốn dừng chân cho người yêu sách xưa",
@@ -310,12 +260,7 @@ export const homeContent = {
   showcase: {
     eyebrow: "Thể loại được yêu thích",
     title: "Sách đọc hay & bản in tuyển chọn",
-    viewAllLabel: "Xem toàn bộ sách mới về hôm nay",
-  },
-  authorsSection: {
-    eyebrow: "Cây bút bất hủ",
-    title: "Tác giả được độc giả yêu thích",
-    viewAllLabel: "Xem tất cả (45 tác giả)",
+    viewAllLabel: "Xem toàn bộ sách",
   },
 } as const;
 

@@ -3,8 +3,6 @@ import type { BookQuery } from "@/lib/book-query";
 /** Home showcase tabs → `GET /api/v1/books` query (see docs/spec/api/catalog-home.md). */
 export const HOME_BOOK_TABS = [
   { id: "featured", label: "Sách nổi bật" },
-  { id: "newest", label: "Mới về hôm nay" },
-  { id: "rare", label: "Ấn bản quý hiếm" },
   { id: "under100k", label: "Sách dưới 100k" },
 ] as const;
 
@@ -28,7 +26,13 @@ export function homeBookQuery(tabId: HomeBookTabId): BookQuery {
         price_min: HOME_RARE_PRICE_MIN,
       };
     case "under100k":
-      return { sort: "price_asc", in_stock: true, page: 1, size: 8, price_max: 100_000 };
+      return {
+        sort: "price_asc",
+        in_stock: true,
+        page: 1,
+        size: 8,
+        price_max: 100_000,
+      };
     default: {
       const _exhaustive: never = tabId;
       return _exhaustive;
