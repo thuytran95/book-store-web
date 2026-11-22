@@ -7,7 +7,9 @@ export default function ProfilePage() {
   return (
     <div className="grid gap-4">
       <h1 className="text-xl font-bold">Hồ sơ</h1>
-      <ProfileForm />
+      <section className="rounded-xl border bg-card p-6 text-card-foreground shadow-sm">
+        <ProfileForm />
+      </section>
     </div>
   );
 }

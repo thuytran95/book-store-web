@@ -63,7 +63,9 @@ export type BlogTeaser = {
 
 export type FooterLink = { label: string; href: string };
 
-export type SocialLink = { label: string; href: string; abbrev: string };
+export type SocialIconName = "facebook" | "linkedin" | "youtube" | "zalo";
+
+export type SocialLink = { label: string; href: string; icon: SocialIconName };
 
 export const homeContent = {
   brand: {
@@ -300,10 +302,10 @@ export const homeContent = {
     { label: "Sơ đồ website", href: "#" },
   ] satisfies FooterLink[],
   socialLinks: [
-    { label: "Facebook", abbrev: "f", href: "#" },
-    { label: "LinkedIn", abbrev: "in", href: "#" },
-    { label: "YouTube", abbrev: "yt", href: "#" },
-    { label: "Zalo", abbrev: "zalo", href: "#" },
+    { label: "Facebook", icon: "facebook", href: "#" },
+    { label: "LinkedIn", icon: "linkedin", href: "#" },
+    { label: "YouTube", icon: "youtube", href: "#" },
+    { label: "Zalo", icon: "zalo", href: "#" },
   ] satisfies SocialLink[],
   showcase: {
     eyebrow: "Thể loại được yêu thích",

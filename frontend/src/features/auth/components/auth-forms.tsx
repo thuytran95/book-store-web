@@ -43,13 +43,19 @@ export function LoginForm() {
       <form
         noValidate
         className="grid gap-3"
-        onSubmit={handleSubmit((v) => login.mutate(v, { onError: (e) => applyServerErrors(e, setError) }))}
+        onSubmit={handleSubmit((v) =>
+          login.mutate(v, { onError: (e) => applyServerErrors(e, setError) }),
+        )}
       >
         <FormField label="Email" required error={errors.email?.message}>
           <Input type="email" autoComplete="email" {...register("email")} />
         </FormField>
         <FormField label="Mật khẩu" required error={errors.password?.message}>
-          <Input type="password" autoComplete="current-password" {...register("password")} />
+          <Input
+            type="password"
+            autoComplete="current-password"
+            {...register("password")}
+          />
         </FormField>
         <ErrorMessage error={login.error} />
         <Button type="submit" disabled={login.isPending}>
@@ -57,7 +63,10 @@ export function LoginForm() {
         </Button>
       </form>
       <p className="mt-4 flex justify-end text-sm">
-        <Link href={`/register${next ? `?next=${encodeURIComponent(next)}` : ""}`} className="text-primary hover:underline">
+        <Link
+          href={`/register${next ? `?next=${encodeURIComponent(next)}` : ""}`}
+          className="text-primary hover:underline"
+        >
           Tạo tài khoản
         </Link>
       </p>
@@ -85,7 +94,8 @@ export function RegisterForm() {
         className="grid gap-3"
         onSubmit={handleSubmit((v) =>
           registerM.mutate(v, {
-            onSuccess: () => login.mutate({ email: v.email, password: v.password }),
+            onSuccess: () =>
+              login.mutate({ email: v.email, password: v.password }),
             onError: (e) => applyServerErrors(e, setError),
           }),
         )}
@@ -99,8 +109,17 @@ export function RegisterForm() {
         <FormField label="Số điện thoại" error={errors.phone?.message}>
           <Input type="tel" autoComplete="tel" {...register("phone")} />
         </FormField>
-        <FormField label="Mật khẩu" required hint="Tối thiểu 8 ký tự" error={errors.password?.message}>
-          <Input type="password" autoComplete="new-password" {...register("password")} />
+        <FormField
+          label="Mật khẩu"
+          required
+          hint="Tối thiểu 8 ký tự"
+          error={errors.password?.message}
+        >
+          <Input
+            type="password"
+            autoComplete="new-password"
+            {...register("password")}
+          />
         </FormField>
         <ErrorMessage error={registerM.error ?? login.error} />
         <Button type="submit" disabled={pending}>
@@ -109,7 +128,9 @@ export function RegisterForm() {
       </form>
       <p className="mt-4 text-sm">
         Đã có tài khoản?{" "}
-        <Link href="/login" className="text-primary hover:underline">Đăng nhập</Link>
+        <Link href="/login" className="text-primary hover:underline">
+          Đăng nhập
+        </Link>
       </p>
     </>
   );

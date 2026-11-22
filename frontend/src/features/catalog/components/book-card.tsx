@@ -8,7 +8,13 @@ export type BookCardData = components["schemas"]["BookCard"];
 
 const ALMOST_GONE_AT = 1;
 
-export function BookCard({ book, className }: { book: BookCardData; className?: string }) {
+export function BookCard({
+  book,
+  className,
+}: {
+  book: BookCardData;
+  className?: string;
+}) {
   const soldOut = book.available <= 0;
   const almostGone = !soldOut && book.available <= ALMOST_GONE_AT;
 
@@ -20,14 +26,17 @@ export function BookCard({ book, className }: { book: BookCardData; className?: 
         className,
       )}
     >
-      <div className="relative aspect-[3/4] bg-muted">
+      <div className="relative aspect-[3/4] overflow-hidden bg-muted">
         {book.cover_url ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={book.cover_url}
             alt={book.title}
             loading="lazy"
-            className={cn("size-full object-cover", soldOut && "opacity-50 grayscale")}
+            className={cn(
+              "absolute inset-0 size-full object-cover transition-transform group-hover:scale-105",
+              soldOut && "opacity-50 grayscale",
+            )}
           />
         ) : (
           <div className="grid size-full place-items-center text-muted-foreground">
@@ -47,8 +56,14 @@ export function BookCard({ book, className }: { book: BookCardData; className?: 
         )}
       </div>
       <div className="flex flex-1 flex-col gap-1 p-3">
-        <h3 className="line-clamp-2 text-sm font-medium group-hover:underline">{book.title}</h3>
-        {book.author && <p className="line-clamp-1 text-xs text-muted-foreground">{book.author}</p>}
+        <h3 className="line-clamp-2 text-sm font-medium group-hover:underline">
+          {book.title}
+        </h3>
+        {book.author && (
+          <p className="line-clamp-1 text-xs text-muted-foreground">
+            {book.author}
+          </p>
+        )}
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2">
           <PriceTag amount={book.price} size="sm" />
           <ConditionBadge pct={book.condition_pct} />
