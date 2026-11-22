@@ -127,7 +127,7 @@ export function BookForm({ bookId }: { bookId?: number }) {
                 } else {
                   toast.success("Đã lưu sách");
                 }
-                if (isNew) router.replace(`/admin/books/${saved.id}`);
+                router.push("/admin");
               },
               onError: (e) => {
                 if (hasCode(e, "AUTHOR_NOT_FOUND")) {
