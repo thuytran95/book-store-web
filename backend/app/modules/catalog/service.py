@@ -1,16 +1,15 @@
 import re
 import unicodedata
 
-from sqlalchemy import delete, exists, func, insert, literal, select, update
-from sqlalchemy.dialects.postgresql import aggregate_order_by
+from sqlalchemy import exists, func, literal, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased, selectinload
+from sqlalchemy.orm import selectinload
 
 from app.core.errors import Conflict, DomainError, NotFound
 from app.core.pagination import Page, PageParams
 from app.modules.catalog import search
-from app.modules.catalog.models import Author, Book, BookAuthor, Category
+from app.modules.catalog.models import Author, Book, Category
 from app.modules.catalog.schemas import (
     AuthorCreate,
     AuthorRead,
@@ -57,7 +56,8 @@ def _card_fields(book: Book, available: int) -> dict:
         "id": book.id,
         "slug": book.slug,
         "title": book.title,
-        "author": book.author,
+        "author_id": book.author_id,
+        "author": book.author.name if book.author else None,
         "price": book.price,
         "condition_pct": book.condition_pct,
         "cover_url": book.images[0].url if book.images else None,
@@ -76,7 +76,6 @@ def _detail_fields(book: Book, available: int) -> dict:
         "publisher": book.publisher,
         "published_year": book.published_year,
         "description": book.description,
-        "authors": book.authors,
         "images": book.images,
         "is_visible": book.is_visible,
         "created_at": book.created_at,
@@ -157,23 +156,31 @@ async def _require_category(session: AsyncSession, category_id: int) -> None:
         raise NotFound("Category not found")
 
 
+async def _require_author(session: AsyncSession, author_id: int | None) -> None:
+    if author_id is not None and await session.get(Author, author_id) is None:
+        raise DomainError(
+            "Unknown author id", code="AUTHOR_NOT_FOUND", details={"ids": [author_id]}
+        )
+
+
 async def create_book(session: AsyncSession, data: BookCreate) -> BookAdminRead:
     await _require_category(session, data.category_id)
+    await _require_author(session, data.author_id)
     slug = await _unique_slug(session, Book, slugify(data.title))
-    book = Book(**data.model_dump(exclude={"author_ids"}), slug=slug)
+    book = Book(**data.model_dump(), slug=slug)
     session.add(book)
     await session.flush()
-    await _set_book_authors(session, book.id, data.author_ids)
     return await admin_get_book(session, book.id)
 
 
 async def update_book(session: AsyncSession, book_id: int, data: BookUpdate) -> BookAdminRead:
     book = await _with_images(session, book_id)
     changes = data.model_dump(exclude_unset=True)
-    author_ids = changes.pop("author_ids", None)
     quantity = changes.pop("quantity", None)
     if "category_id" in changes and changes["category_id"] is not None:
         await _require_category(session, changes["category_id"])
+    if "author_id" in changes:
+        await _require_author(session, changes["author_id"])  # None = remove the author
     for key, value in changes.items():
         if value is None and key in ("title", "category_id", "price", "condition_pct",
                                      "is_visible"):
@@ -184,8 +191,6 @@ async def update_book(session: AsyncSession, book_id: int, data: BookUpdate) -> 
     await session.flush()
     if quantity is not None:
         await Inventory(session).set_quantity(book_id, quantity)
-    if author_ids is not None:
-        await _set_book_authors(session, book_id, author_ids)
     return await admin_get_book(session, book_id)
 
 
@@ -225,50 +230,6 @@ async def bulk_books(
     return result
 
 
-# ---- admin: book <-> authors ----
-
-async def _refresh_author_text(session: AsyncSession, book_ids: list[int]) -> None:
-    """Rebuild the `books.author` display cache from `book_authors` (NULL when no author)."""
-    if not book_ids:
-        return
-    names = (
-        select(
-            func.left(
-                func.string_agg(
-                    Author.name, aggregate_order_by(literal(", "), BookAuthor.position)
-                ),
-                255,
-            )
-        )
-        .select_from(BookAuthor)
-        .join(Author, Author.id == BookAuthor.author_id)
-        .where(BookAuthor.book_id == Book.id)
-        .scalar_subquery()
-    )
-    await session.execute(
-        update(Book).where(Book.id.in_(book_ids)).values(author=names)
-        .execution_options(synchronize_session=False)
-    )
-
-
-async def _set_book_authors(session: AsyncSession, book_id: int, author_ids: list[int]) -> None:
-    ids = list(dict.fromkeys(author_ids))  # drop duplicates, keep order
-    if ids:
-        found = set(await session.scalars(select(Author.id).where(Author.id.in_(ids))))
-        missing = [i for i in ids if i not in found]
-        if missing:
-            raise DomainError(
-                "Unknown author ids", code="AUTHOR_NOT_FOUND", details={"ids": missing}
-            )
-    await session.execute(delete(BookAuthor).where(BookAuthor.book_id == book_id))
-    if ids:
-        await session.execute(
-            insert(BookAuthor),
-            [{"book_id": book_id, "author_id": a, "position": i} for i, a in enumerate(ids)],
-        )
-    await _refresh_author_text(session, [book_id])
-
-
 # ---- admin: authors ----
 
 def _author_read(author: Author, book_count: int | None) -> AuthorRead:
@@ -280,8 +241,8 @@ def _author_read(author: Author, book_count: int | None) -> AuthorRead:
 
 def _book_count_expr():
     return (
-        select(func.count()).select_from(BookAuthor)
-        .where(BookAuthor.author_id == Author.id)
+        select(func.count()).select_from(Book)
+        .where(Book.author_id == Author.id)
         .scalar_subquery()
     )
 
@@ -359,11 +320,6 @@ async def update_author(session: AsyncSession, author_id: int, data: AuthorUpdat
     if "bio" in changes:
         author.bio = _clean_bio(changes["bio"])
     await _flush_author(session)
-    if renamed:
-        book_ids = list(await session.scalars(
-            select(BookAuthor.book_id).where(BookAuthor.author_id == author_id)
-        ))
-        await _refresh_author_text(session, book_ids)
     return await get_author(session, author_id)
 
 
@@ -373,37 +329,25 @@ async def delete_author(
     author = await session.get(Author, author_id)
     if author is None:
         raise NotFound("Author not found")
-    book_ids = list(await session.scalars(
-        select(BookAuthor.book_id).where(BookAuthor.author_id == author_id)
-    ))
-    if book_ids:
+    book_count = await session.scalar(
+        select(func.count()).select_from(Book).where(Book.author_id == author_id)
+    )
+    if book_count:
         if merge_into is None:
             raise Conflict(
                 "Author still has books", code="AUTHOR_IN_USE",
-                details={"book_count": len(book_ids)},
+                details={"book_count": book_count},
             )
         if merge_into == author_id:
             raise Conflict("Cannot merge into the same author", code="INVALID_MERGE_TARGET")
         if await session.get(Author, merge_into) is None:
             raise NotFound("Merge target not found")
-        # Books that already list the target just lose the old link.
-        target = aliased(BookAuthor)
         await session.execute(
-            delete(BookAuthor).where(
-                BookAuthor.author_id == author_id,
-                BookAuthor.book_id.in_(
-                    select(target.book_id).where(target.author_id == merge_into)
-                ),
-            )
-        )
-        await session.execute(
-            update(BookAuthor).where(BookAuthor.author_id == author_id)
-            .values(author_id=merge_into)
+            update(Book).where(Book.author_id == author_id).values(author_id=merge_into)
             .execution_options(synchronize_session=False)
         )
     await session.delete(author)
     await session.flush()
-    await _refresh_author_text(session, book_ids)
 
 
 # ---- admin: categories ----

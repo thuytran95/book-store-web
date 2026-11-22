@@ -1,19 +1,19 @@
 "use client";
 
-import { Loader2, Plus, X } from "lucide-react";
+import { Check, ChevronDown, Loader2, Plus, X } from "lucide-react";
 import { useId, useState } from "react";
-import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { type AuthorRef, useAuthorOptions } from "../../hooks/use-admin";
 import { AuthorFormDialog } from "./author-form-dialog";
 
 type Props = {
-  /** Selected authors, in display order (= `book_authors.position`). */
-  value: AuthorRef[];
-  onChange: (value: AuthorRef[]) => void;
-  max?: number;
+  /** The book's author (`books.author_id`), or null. */
+  value: AuthorRef | null;
+  onChange: (value: AuthorRef | null) => void;
   invalid?: boolean;
 };
+
+const PLACEHOLDER = "Chọn tác giả";
 
 const norm = (s: string) =>
   s
@@ -23,99 +23,112 @@ const norm = (s: string) =>
     .toLowerCase()
     .trim();
 
-/** Multi-select author combobox with inline "add new author". */
-export function AuthorPicker({ value, onChange, max = 10, invalid }: Props) {
+/**
+ * Single author select, styled like `NativeSelect`. Typing filters the list (server search),
+ * with an inline "add new author" option. The placeholder only shows while no author is chosen.
+ */
+export function AuthorPicker({ value, onChange, invalid }: Props) {
   const listId = useId();
-  const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  /** False until the user types, so opening the list shows every author, not just the chosen one. */
+  const [typed, setTyped] = useState(false);
   const [active, setActive] = useState(0);
   const [creating, setCreating] = useState<string | null>(null);
-  const options = useAuthorOptions(q, open);
+  const options = useAuthorOptions(typed ? q : "", open);
 
-  const selectedIds = new Set(value.map((a) => a.id));
-  const results = (options.data ?? []).filter((a) => !selectedIds.has(a.id));
-  const term = q.trim();
-  const exact = (options.data ?? []).some((a) => norm(a.name) === norm(term));
+  const results = options.data ?? [];
+  const term = typed ? q.trim() : "";
+  const exact = results.some((a) => norm(a.name) === norm(term));
   const canCreate = term.length > 0 && !exact;
   const itemCount = results.length + (canCreate ? 1 : 0);
-  const full = value.length >= max;
 
-  const add = (a: AuthorRef) => {
-    if (selectedIds.has(a.id) || full) return;
-    onChange([...value, { id: a.id, name: a.name }]);
-    setQ("");
-    setActive(0);
+  const openList = () => {
+    setQ(value?.name ?? "");
+    setTyped(false);
+    setActive(Math.max(0, results.findIndex((a) => a.id === value?.id)));
+    setOpen(true);
   };
-  const removeAt = (i: number) => onChange(value.filter((_, j) => j !== i));
+  const close = () => {
+    setOpen(false);
+    setTyped(false);
+  };
+  const select = (a: AuthorRef) => {
+    onChange({ id: a.id, name: a.name });
+    close();
+  };
   const pick = (i: number) => {
-    if (i < results.length) add(results[i]);
+    if (i < results.length) select(results[i]);
     else if (canCreate) {
       setCreating(term);
-      setOpen(false);
+      close();
     }
   };
 
   return (
     <div className="relative">
-      <div
+      <input
+        role="combobox"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-invalid={invalid || undefined}
+        autoComplete="off"
         className={cn(
-          "flex min-h-10 flex-wrap items-center gap-1.5 rounded-lg border border-input bg-background px-2 py-1.5 focus-within:ring-2 focus-within:ring-ring/50",
-          invalid && "border-destructive",
+          "w-full min-w-0 cursor-pointer rounded-lg border border-input bg-transparent py-3 pl-4 pr-16 text-base leading-6 text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30",
+          open && "cursor-text",
         )}
-      >
-        {value.map((a, i) => (
-          <span
-            key={a.id}
-            className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-sm text-secondary-foreground"
-          >
-            {a.name}
-            <button
-              type="button"
-              aria-label={`Bỏ ${a.name}`}
-              className="rounded-full hover:text-destructive"
-              onClick={() => removeAt(i)}
-            >
-              <X className="size-3.5" />
-            </button>
-          </span>
-        ))}
-        <Input
-          role="combobox"
-          aria-expanded={open}
-          aria-controls={listId}
-          aria-invalid={invalid}
-          disabled={full}
-          className="h-7 min-w-40 flex-1 border-0 px-1 shadow-none focus-visible:ring-0"
-          placeholder={selectedIds.size === 0 ? "Chọn tác giả" : ""}
-          value={q}
-          onChange={(e) => {
-            setQ(e.target.value);
-            setActive(0);
-            setOpen(true);
-          }}
-          onFocus={() => setOpen(true)}
-          onBlur={() => setTimeout(() => setOpen(false), 120)}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowDown") {
-              e.preventDefault();
-              setOpen(true);
-              setActive((i) => Math.min(i + 1, Math.max(itemCount - 1, 0)));
-            } else if (e.key === "ArrowUp") {
-              e.preventDefault();
-              setActive((i) => Math.max(i - 1, 0));
-            } else if (e.key === "Enter") {
-              e.preventDefault(); // never submit the book form from here
-              if (open && itemCount > 0) pick(active);
-            } else if (e.key === "Escape") {
-              setOpen(false);
-            } else if (e.key === "Backspace" && q === "" && value.length > 0) {
-              removeAt(value.length - 1);
-            }
-          }}
-        />
-      </div>
+        placeholder={value ? undefined : PLACEHOLDER}
+        value={open ? q : (value?.name ?? "")}
+        onChange={(e) => {
+          setQ(e.target.value);
+          setTyped(true);
+          setActive(0);
+          setOpen(true);
+        }}
+        onFocus={(e) => {
+          openList();
+          e.currentTarget.select();
+        }}
+        onClick={() => !open && openList()}
+        onBlur={() => setTimeout(close, 120)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            if (!open) openList();
+            else setActive((i) => Math.min(i + 1, Math.max(itemCount - 1, 0)));
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            setActive((i) => Math.max(i - 1, 0));
+          } else if (e.key === "Enter") {
+            e.preventDefault(); // never submit the book form from here
+            if (open && itemCount > 0) pick(active);
+          } else if (e.key === "Escape") {
+            close();
+          }
+        }}
+      />
 
-      {open && !full && (
+      <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center gap-1 text-muted-foreground">
+        {value && (
+          <button
+            type="button"
+            aria-label="Bỏ chọn tác giả"
+            title="Bỏ chọn tác giả"
+            className="pointer-events-auto rounded p-0.5 hover:text-destructive"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              onChange(null);
+              close();
+            }}
+          >
+            <X className="size-4" />
+          </button>
+        )}
+        <ChevronDown className="size-4" aria-hidden />
+      </span>
+
+      {open && (
         <ul
           id={listId}
           role="listbox"
@@ -123,40 +136,43 @@ export function AuthorPicker({ value, onChange, max = 10, invalid }: Props) {
         >
           {options.isFetching && results.length === 0 && (
             <li className="flex items-center gap-2 px-2 py-1.5 text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" aria-hidden /> Đang
-              tìm...
+              <Loader2 className="size-4 animate-spin" aria-hidden /> Đang tìm...
             </li>
           )}
           {!options.isFetching && itemCount === 0 && (
-            <li className="px-2 py-1.5 text-muted-foreground">
-              Không tìm thấy tác giả
-            </li>
+            <li className="px-2 py-1.5 text-muted-foreground">Không tìm thấy tác giả</li>
           )}
-          {results.map((a, i) => (
-            <li
-              key={a.id}
-              role="option"
-              aria-selected={i === active}
-              className={cn(
-                "flex cursor-pointer justify-between rounded-md px-2 py-1.5",
-                i === active && "bg-muted",
-              )}
-              onMouseDown={(e) => e.preventDefault()}
-              onMouseEnter={() => setActive(i)}
-              onClick={() => pick(i)}
-            >
-              <span>{a.name}</span>
-              <span className="text-xs text-muted-foreground">
-                {a.book_count} sách
-              </span>
-            </li>
-          ))}
+          {results.map((a, i) => {
+            const selected = a.id === value?.id;
+            return (
+              <li
+                key={a.id}
+                role="option"
+                aria-selected={selected}
+                className={cn(
+                  "flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5",
+                  i === active && "bg-muted",
+                  selected && "font-medium",
+                )}
+                onMouseDown={(e) => e.preventDefault()}
+                onMouseEnter={() => setActive(i)}
+                onClick={() => pick(i)}
+              >
+                <Check
+                  className={cn("size-4 shrink-0", !selected && "invisible")}
+                  aria-hidden
+                />
+                <span className="flex-1">{a.name}</span>
+                <span className="text-xs text-muted-foreground">{a.book_count} sách</span>
+              </li>
+            );
+          })}
           {canCreate && (
             <li
               role="option"
-              aria-selected={active === results.length}
+              aria-selected={false}
               className={cn(
-                "flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1.5 text-primary",
+                "flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-primary",
                 active === results.length && "bg-muted",
               )}
               onMouseDown={(e) => e.preventDefault()}
@@ -173,7 +189,7 @@ export function AuthorPicker({ value, onChange, max = 10, invalid }: Props) {
         author={creating !== null ? "new" : null}
         defaultName={creating ?? ""}
         onClose={() => setCreating(null)}
-        onSaved={(a) => add(a)}
+        onSaved={(a) => select(a)}
       />
     </div>
   );

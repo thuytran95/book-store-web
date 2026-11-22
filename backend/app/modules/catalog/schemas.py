@@ -69,7 +69,8 @@ class BookCard(BaseModel):
     id: int
     slug: str
     title: str
-    author: str | None
+    author_id: int | None
+    author: str | None  # author name, for display
     price: int
     condition_pct: int
     cover_url: str | None
@@ -81,7 +82,6 @@ class BookDetail(BookCard):
     publisher: str | None
     published_year: int | None
     description: str | None
-    authors: list[AuthorRef]
     images: list[BookImageRead]
     is_visible: bool
     created_at: datetime
@@ -94,7 +94,7 @@ class BookAdminRead(BookDetail):
 class BookCreate(BaseModel):
     category_id: int
     title: str = Field(min_length=1, max_length=255)
-    author_ids: list[int] = Field(default_factory=list, max_length=10)
+    author_id: int | None = None
     publisher: str | None = Field(default=None, max_length=255)
     published_year: int | None = Field(default=None, ge=1000, le=2100)
     price: Money
@@ -109,7 +109,7 @@ class BookUpdate(BaseModel):
 
     category_id: int | None = None
     title: str | None = Field(default=None, min_length=1, max_length=255)
-    author_ids: list[int] | None = Field(default=None, max_length=10)  # None = unchanged
+    author_id: int | None = None  # omitted = unchanged, null = no author
     publisher: str | None = Field(default=None, max_length=255)
     published_year: int | None = Field(default=None, ge=1000, le=2100)
     price: Money | None = None

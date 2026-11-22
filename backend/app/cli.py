@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import SessionLocal
 from app.core.security import hash_password
-from app.modules.catalog.models import Author, Book, BookAuthor, Category
+from app.modules.catalog.models import Author, Book, Category
 from app.modules.catalog.service import slugify
 from app.modules.users.models import User, UserRole
 
@@ -80,7 +80,7 @@ async def seed_demo() -> None:
                 category_id=cat.id,
                 title=title,
                 slug=slugify(title),
-                author=author,
+                author_id=authors[author].id,
                 price=sale,
                 condition_pct=cond,
                 quantity=qty,
@@ -88,8 +88,6 @@ async def seed_demo() -> None:
                 description=f"Sách cũ: {title}.",
             )
             session.add(book)
-            await session.flush()
-            session.add(BookAuthor(book_id=book.id, author_id=authors[author].id, position=0))
         print(
             f"Seeded {len(cats)} categories, {len(authors)} authors and {len(books)} books"
         )

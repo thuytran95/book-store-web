@@ -30,7 +30,7 @@ import { ImageUploader } from "./image-uploader";
 const EMPTY: Values = {
   category_id: 0,
   title: "",
-  authors: [],
+  author: null,
   publisher: "",
   published_year: undefined,
   price: 0,
@@ -63,7 +63,10 @@ export function BookForm({ bookId }: { bookId?: number }) {
     form.reset({
       category_id: book.category.id,
       title: book.title,
-      authors: book.authors.map((a) => ({ id: a.id, name: a.name })),
+      author:
+        book.author_id != null
+          ? { id: book.author_id, name: book.author ?? "" }
+          : null,
       publisher: book.publisher ?? "",
       published_year: book.published_year ?? undefined,
       price: book.price,
@@ -93,7 +96,7 @@ export function BookForm({ bookId }: { bookId?: number }) {
           const body = {
             category_id: v.category_id,
             title: v.title,
-            author_ids: v.authors.map((a) => a.id),
+            author_id: v.author?.id ?? null,
             publisher: v.publisher || null,
             published_year: v.published_year ?? null,
             price: v.price,
@@ -131,7 +134,7 @@ export function BookForm({ bookId }: { bookId?: number }) {
               },
               onError: (e) => {
                 if (hasCode(e, "AUTHOR_NOT_FOUND")) {
-                  form.setError("authors", {
+                  form.setError("author", {
                     type: "server",
                     message: errorMessage(e),
                   });
@@ -150,15 +153,15 @@ export function BookForm({ bookId }: { bookId?: number }) {
         >
           <Input {...register("title")} />
         </FormField>
-        <FormField label="Tác giả" error={formState.errors.authors?.message}>
+        <FormField label="Tác giả" error={formState.errors.author?.message}>
           <Controller
             control={control}
-            name="authors"
+            name="author"
             render={({ field }) => (
               <AuthorPicker
                 value={field.value}
                 onChange={field.onChange}
-                invalid={!!formState.errors.authors}
+                invalid={!!formState.errors.author}
               />
             )}
           />

@@ -9,7 +9,7 @@ from sqlalchemy import Integer, Select, and_, cast, func, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.modules.catalog.models import Book, BookAuthor, Category
+from app.modules.catalog.models import Author, Book, Category
 from app.modules.catalog.schemas import BookQuery, BookSort, StockStatus
 
 TRIGRAM_THRESHOLD = 0.3
@@ -27,12 +27,14 @@ def _tokens(text: str) -> list[str]:
 def apply_text(stmt: Select, text: str):
     """Returns (stmt, rank_expression).
 
-    Matches when every word appears (accent-insensitive) in title/author, or when the whole
-    text is close enough to the title/author (typo tolerance).
+    Matches when every word appears (accent-insensitive) in title/author name, or when the
+    whole text is close enough to the title/author name (typo tolerance). Joins `authors`
+    (outer: books without an author still match on title).
     """
+    stmt = stmt.outerjoin(Author, Author.id == Book.author_id)
     plain = _unaccent(literal(text.lower().strip()))
     title = _unaccent(func.lower(Book.title))
-    author = _unaccent(func.lower(func.coalesce(Book.author, "")))
+    author = _unaccent(func.lower(func.coalesce(Author.name, "")))
     fuzzy = func.greatest(func.similarity(title, plain), func.similarity(author, plain))
     conditions = [fuzzy > TRIGRAM_THRESHOLD]
     rank = fuzzy
@@ -65,9 +67,7 @@ def build_filters(q: BookQuery, *, public: bool = True) -> list:
             select(Category.id).where(Category.slug == q.category_slug)
         ))
     if q.author_id is not None:
-        filters.append(Book.id.in_(
-            select(BookAuthor.book_id).where(BookAuthor.author_id == q.author_id)
-        ))
+        filters.append(Book.author_id == q.author_id)
     if q.price_min is not None:
         filters.append(Book.price >= q.price_min)
     if q.price_max is not None:

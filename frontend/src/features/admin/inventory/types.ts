@@ -2,15 +2,14 @@ import type { components } from "@/lib/api/schema";
 import { formatStockCode } from "@/lib/format";
 
 type BookAdminRead = components["schemas"]["BookAdminRead"];
-type AuthorRef = components["schemas"]["AuthorRef"];
 
 export type AdminInventoryRow = {
   id: number;
   stockCode: string;
   title: string;
   slug: string;
+  authorId: number | null;
   author: string | null;
-  authors: AuthorRef[];
   coverUrl: string | null;
   categoryName: string;
   conditionPct: number;
@@ -27,8 +26,8 @@ export function toAdminInventoryRow(book: BookAdminRead): AdminInventoryRow {
     stockCode: formatStockCode(book.id),
     title: book.title,
     slug: book.slug,
+    authorId: book.author_id,
     author: book.author,
-    authors: book.authors,
     coverUrl: book.cover_url ?? book.images[0]?.url ?? null,
     categoryName: book.category.name,
     conditionPct: book.condition_pct,

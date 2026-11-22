@@ -42,22 +42,6 @@ class Author(Base, TimestampMixin):
     bio: Mapped[str | None] = mapped_column(Text)
 
 
-class BookAuthor(Base):
-    """Ordered book <-> author link. Written only by `catalog.service`."""
-
-    __tablename__ = "book_authors"
-
-    book_id: Mapped[int] = mapped_column(
-        ForeignKey("books.id", ondelete="CASCADE"), primary_key=True
-    )
-    author_id: Mapped[int] = mapped_column(
-        ForeignKey("authors.id", ondelete="RESTRICT"), primary_key=True, index=True
-    )
-    position: Mapped[int] = mapped_column(
-        SmallInteger, default=0, server_default=text("0"), nullable=False
-    )
-
-
 class Book(Base, TimestampMixin):
     __tablename__ = "books"
     __table_args__ = (
@@ -69,11 +53,6 @@ class Book(Base, TimestampMixin):
             text("immutable_unaccent(title) gin_trgm_ops"),
             postgresql_using="gin",
         ),
-        Index(
-            "ix_books_author_trgm",
-            text("immutable_unaccent(coalesce(author, '')) gin_trgm_ops"),
-            postgresql_using="gin",
-        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -82,8 +61,10 @@ class Book(Base, TimestampMixin):
     )
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     slug: Mapped[str] = mapped_column(String(280), unique=True, nullable=False)
-    # Display cache: author names joined by ", " (see `catalog.service._refresh_author_text`).
-    author: Mapped[str | None] = mapped_column(String(255))
+    # One author per book (optional).
+    author_id: Mapped[int | None] = mapped_column(
+        ForeignKey("authors.id", ondelete="RESTRICT"), index=True
+    )
     publisher: Mapped[str | None] = mapped_column(String(255))
     published_year: Mapped[int | None] = mapped_column(SmallInteger)
     price: Mapped[int] = mapped_column(BigInteger, nullable=False)
@@ -99,9 +80,7 @@ class Book(Base, TimestampMixin):
     images: Mapped[list["BookImage"]] = relationship(
         back_populates="book", order_by="BookImage.position", cascade="all, delete-orphan"
     )
-    authors: Mapped[list[Author]] = relationship(
-        secondary="book_authors", order_by="BookAuthor.position", lazy="selectin", viewonly=True
-    )
+    author: Mapped[Author | None] = relationship(lazy="joined")
 
 
 class BookImage(Base):

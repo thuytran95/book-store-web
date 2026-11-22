@@ -37,7 +37,7 @@ export function InventoryBookCover({
   );
 }
 
-/** Author names as filter buttons; falls back to the cached `author` text. */
+/** Author name as a filter button. */
 export function InventoryAuthors({
   row,
   onAuthorClick,
@@ -45,26 +45,17 @@ export function InventoryAuthors({
   row: AdminInventoryRow;
   onAuthorClick?: (authorId: number) => void;
 }) {
-  if (!row.authors.length) return <span>{row.author ?? "—"}</span>;
+  const { authorId, author } = row;
+  if (authorId == null || !author) return <span>—</span>;
+  if (!onAuthorClick) return <span>{author}</span>;
   return (
-    <span>
-      {row.authors.map((a, i) => (
-        <span key={a.id}>
-          {i > 0 && ", "}
-          {onAuthorClick ? (
-            <button
-              type="button"
-              title="Lọc theo tác giả"
-              onClick={() => onAuthorClick(a.id)}
-              className="hover:text-primary hover:underline"
-            >
-              {a.name}
-            </button>
-          ) : (
-            a.name
-          )}
-        </span>
-      ))}
-    </span>
+    <button
+      type="button"
+      title="Lọc theo tác giả"
+      onClick={() => onAuthorClick(authorId)}
+      className="hover:text-primary hover:underline"
+    >
+      {author}
+    </button>
   );
 }

@@ -50,7 +50,7 @@ request and rolls back if anything raises. Services raise `DomainError` subclass
 | --- | --- | --- | --- |
 | auth | — | `POST /auth/register, /login, /logout, /refresh` (rate limited) | — |
 | users | `users` (`locked_at` set on lock, cleared on unlock) | `GET/PATCH /me` | `GET /admin/users` (`search` = name accent-insensitive / email / phone digits ≥ 3, `status` = `active`/`locked`; returns `AdminUserRead` with `locked_at`, `order_count`, `active_order_count`), `GET /admin/users/counts` (`all`, `active`, `locked`, `new_this_week`), `POST /admin/users/{id}/lock, /unlock` (return `AdminUserRead`; `CANNOT_LOCK_SELF`, `CANNOT_LOCK_ADMIN`: admin accounts are never lockable) |
-| catalog | `categories`, `authors`, `book_authors`, `books`, `book_images` | `GET /categories`, `GET /books` (search/filter, paginated), `GET /books/{slug}` | `GET/POST/PATCH/DELETE /admin/books` (`?author_id=`, `?stock=in_stock|out_of_stock|hidden`, `?condition_max=` filters; `text` also matches stock code `MS-00012`; body `author_ids`; PATCH `quantity` goes through `Inventory.set_quantity`), `POST /admin/books/bulk` (`{ids, action: hide|show|delete}` → `{updated, deleted, hidden}`), `GET/POST/PATCH/DELETE /admin/categories`, `GET/POST/PATCH/DELETE /admin/authors` (`?q=`, paginated; delete takes `?merge_into=`) |
+| catalog | `categories`, `authors`, `books`, `book_images` | `GET /categories`, `GET /books` (search/filter, paginated), `GET /books/{slug}` | `GET/POST/PATCH/DELETE /admin/books` (`?author_id=`, `?stock=in_stock|out_of_stock|hidden`, `?condition_max=` filters; `text` also matches stock code `MS-00012`; body `author_id` (one author, nullable); PATCH `quantity` goes through `Inventory.set_quantity`), `POST /admin/books/bulk` (`{ids, action: hide|show|delete}` → `{updated, deleted, hidden}`), `GET/POST/PATCH/DELETE /admin/categories`, `GET/POST/PATCH/DELETE /admin/authors` (`?q=`, paginated; delete takes `?merge_into=`) |
 | media | (uses `book_images`) | — | `POST/PUT /admin/books/{id}/images`, `DELETE /admin/books/{id}/images/{image_id}` |
 | cart | `carts`, `cart_items` | `GET /cart`, `PUT/DELETE /cart/items/{book_id}`, `DELETE /cart` | — |
 | orders | `orders`, `order_items`, `order_status_history` | `POST/GET /orders` (body carries `ship_recipient`, `ship_phone`, `ship_address`), `GET /orders/{id}`, `POST /orders/{id}/cancel` | `GET /admin/orders` (`status`, `user_id`, `q` = code/recipient/phone, `code` alias of `q`, `sort` = `newest`/`oldest`/`total_desc`; returns `AdminOrderSummary` with `ship_recipient`, `ship_phone`, `copies`, `has_shortage`), `GET /admin/orders/counts` (global per-status counts + `stale_pending` = pending > 24 h), `GET /admin/orders/{id}` (adds `user_email`; items carry `author`, `condition_pct`, `short`), `POST /admin/orders/{id}/transition` |
@@ -71,12 +71,14 @@ request and rolls back if anything raises. Services raise `DomainError` subclass
 - **Order items** store `price` (unit price at checkout) and `quantity`; the title, author and condition are read from `books`
   through `OrderItem.book` (books with orders cannot be deleted).
 - **Payment**: `cod` or `bank_transfer` (bank details from `BANK_TRANSFER_INFO`). No online payment.
-- **Search** (`catalog/search.py`): every word must appear (accent-insensitive `LIKE`) in
-  `immutable_unaccent(title || author)`, or `pg_trgm` similarity (threshold 0.3) for typos. No tsvector column. Sorts: `newest`, `price_asc`, `price_desc`, `relevance`.
+- **Search** (`catalog/search.py`): `LEFT JOIN authors` on `books.author_id`; every word must appear
+  (accent-insensitive `LIKE`) in `immutable_unaccent(title || authors.name)`, or `pg_trgm` similarity
+  (threshold 0.3) for typos. `?author_id=` filters `books.author_id`. No tsvector column. Sorts: `newest`, `price_asc`, `price_desc`, `relevance`.
 - **Authors** (`catalog`): `authors` (name unique on `lower(immutable_unaccent(name))`, no slug) linked to
-  books many-to-many through `book_authors` (`position` = order). `books.author` is a display cache
-  ("A, B") rebuilt only by `catalog.service._refresh_author_text` on book save and author rename/merge;
-  search keeps using it. Deleting an author with books needs `merge_into` (`AUTHOR_IN_USE` otherwise).
+  books one-to-many: each book has at most one author, `books.author_id` (FK, `ON DELETE RESTRICT`,
+  migration `0013`). `book_authors` and the `books.author` text cache were dropped. API still returns
+  `author` (the name) next to `author_id`. Deleting an author with books needs `merge_into`
+  (`AUTHOR_IN_USE` otherwise), which moves its books' `author_id` to the target.
 - **Money** is integer VND. **Condition** is `condition_pct` 10–100. Slugs come from `catalog.service.slugify`.
 
 ## Auth

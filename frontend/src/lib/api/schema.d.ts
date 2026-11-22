@@ -658,13 +658,6 @@ export interface components {
              */
             created_at: string;
         };
-        /** AuthorRef */
-        AuthorRef: {
-            /** Id */
-            id: number;
-            /** Name */
-            name: string;
-        };
         /** AuthorUpdate */
         AuthorUpdate: {
             /** Name */
@@ -685,6 +678,8 @@ export interface components {
             slug: string;
             /** Title */
             title: string;
+            /** Author Id */
+            author_id: number | null;
             /** Author */
             author: string | null;
             /** Price */
@@ -702,8 +697,6 @@ export interface components {
             published_year: number | null;
             /** Description */
             description: string | null;
-            /** Authors */
-            authors: components["schemas"]["AuthorRef"][];
             /** Images */
             images: components["schemas"]["BookImageRead"][];
             /** Is Visible */
@@ -756,6 +749,8 @@ export interface components {
             slug: string;
             /** Title */
             title: string;
+            /** Author Id */
+            author_id: number | null;
             /** Author */
             author: string | null;
             /** Price */
@@ -774,8 +769,8 @@ export interface components {
             category_id: number;
             /** Title */
             title: string;
-            /** Author Ids */
-            author_ids?: number[];
+            /** Author Id */
+            author_id?: number | null;
             /** Publisher */
             publisher?: string | null;
             /** Published Year */
@@ -812,6 +807,8 @@ export interface components {
             slug: string;
             /** Title */
             title: string;
+            /** Author Id */
+            author_id: number | null;
             /** Author */
             author: string | null;
             /** Price */
@@ -829,8 +826,6 @@ export interface components {
             published_year: number | null;
             /** Description */
             description: string | null;
-            /** Authors */
-            authors: components["schemas"]["AuthorRef"][];
             /** Images */
             images: components["schemas"]["BookImageRead"][];
             /** Is Visible */
@@ -864,8 +859,8 @@ export interface components {
             category_id?: number | null;
             /** Title */
             title?: string | null;
-            /** Author Ids */
-            author_ids?: number[] | null;
+            /** Author Id */
+            author_id?: number | null;
             /** Publisher */
             publisher?: string | null;
             /** Published Year */

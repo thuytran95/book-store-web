@@ -72,7 +72,7 @@ class OrderItem(Base):
 
     @property
     def author(self) -> str:
-        return self.book.author or ""
+        return self.book.author.name if self.book.author else ""
 
     @property
     def condition_pct(self) -> int:

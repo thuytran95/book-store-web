@@ -6,9 +6,7 @@ const emptyToUndef = (v: unknown) =>
 export const bookSchema = z.object({
   category_id: z.coerce.number().int().positive("Chọn thể loại"),
   title: z.string().trim().min(1, "Bắt buộc").max(255),
-  authors: z
-    .array(z.object({ id: z.number().int(), name: z.string() }))
-    .max(10, "Tối đa 10 tác giả"),
+  author: z.object({ id: z.number().int(), name: z.string() }).nullable(),
   publisher: z.preprocess(emptyToUndef, z.string().trim().max(255).optional()),
   published_year: z.preprocess(
     emptyToUndef,
