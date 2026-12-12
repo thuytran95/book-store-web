@@ -1,4 +1,4 @@
-# Book Store — hệ thống bán sách cũ
+# Book Store — hệ thống quản lý và bán sách cũ
 
 Web bán sách cũ cho shop nhỏ: khách xem/tìm sách, người mua đặt hàng và giữ sách, admin quản lý kho, đơn hàng và thống kê.
 
@@ -15,12 +15,12 @@ book-store-web/
 └── .env.example
 ```
 
-| Thành phần | Công nghệ |
-| --- | --- |
-| Frontend | Next.js 15 (App Router), TypeScript, Tailwind CSS, shadcn/ui, TanStack Query |
-| Backend | FastAPI, SQLAlchemy 2 (async), Alembic, Pydantic Settings, `uv` |
-| Database | PostgreSQL 16 (`unaccent`, `pg_trgm`, `citext`) |
-| Chạy local | Docker Compose |
+| Thành phần | Công nghệ                                                                    |
+| ---------- | ---------------------------------------------------------------------------- |
+| Frontend   | Next.js 15 (App Router), TypeScript, Tailwind CSS, shadcn/ui, TanStack Query |
+| Backend    | FastAPI, SQLAlchemy 2 (async), Alembic, Pydantic Settings, `uv`              |
+| Database   | PostgreSQL 16 (`unaccent`, `pg_trgm`, `citext`)                              |
+| Chạy local | Docker Compose                                                               |
 
 Frontend nói chuyện với backend qua REST `/api/v1`. Kiểu TypeScript được sinh từ OpenAPI (`npm run gen:api`). Tồn kho sách cũ đi qua một module `inventory` để tránh bán trùng một cuốn.
 
@@ -45,12 +45,12 @@ Cổng mặc định: **8000**. Migration chạy tự động khi container back
 
 Giao diện shop (mobile-first) và trang admin (desktop).
 
-| Khu vực | Route |
-| --- | --- |
-| Cửa hàng | `/`, `/books`, `/books/[slug]` |
-| Auth | `/login`, `/register`, `/forgot-password` |
+| Khu vực   | Route                                                            |
+| --------- | ---------------------------------------------------------------- |
+| Cửa hàng  | `/`, `/books`, `/books/[slug]`                                   |
+| Auth      | `/login`, `/register`, `/forgot-password`                        |
 | Người mua | `/cart`, `/checkout`, `/orders`, `/reservations`, `/account/...` |
-| Admin | `/admin`, `/admin/books`, `/admin/orders`, ... |
+| Admin     | `/admin`, `/admin/books`, `/admin/orders`, ...                   |
 
 Cổng mặc định: **3000**. Biến `NEXT_PUBLIC_API_URL` trỏ tới origin backend (không thêm `/api/v1`).
 
@@ -86,11 +86,11 @@ docker compose up --build
 
 Đợi Postgres healthy, backend migrate, frontend `npm run dev`.
 
-| Dịch vụ | URL |
-| --- | --- |
-| Shop | http://localhost:3000 |
-| API | http://localhost:8000 |
-| Swagger | http://localhost:8000/api/v1/docs |
+| Dịch vụ  | URL                                          |
+| -------- | -------------------------------------------- |
+| Shop     | http://localhost:3000                        |
+| API      | http://localhost:8000                        |
+| Swagger  | http://localhost:8000/api/v1/docs            |
 | Postgres | `localhost:5433` (user/pass/db: `bookstore`) |
 
 Dừng: `Ctrl+C`, hoặc `docker compose down`. Dữ liệu Postgres nằm trong volume `pgdata`.
@@ -169,21 +169,14 @@ npm run gen:api
 
 Xem đầy đủ trong [`.env.example`](.env.example).
 
-| Biến | Ý nghĩa |
-| --- | --- |
-| `DATABASE_URL` | Postgres async (`postgresql+asyncpg://...`) |
-| `JWT_SECRET` | Secret ký JWT — đổi khi deploy |
-| `CORS_ORIGINS` | Origin frontend, ví dụ `http://localhost:3000` |
-| `NEXT_PUBLIC_API_URL` | Origin backend, ví dụ `http://localhost:8000` |
-| `MEDIA_ROOT` | Thư mục lưu ảnh |
-| `MAIL_BACKEND` | `console` (dev) hoặc `smtp` |
-| `BANK_TRANSFER_INFO` | Thông tin CK hiện khi checkout |
+| Biến                  | Ý nghĩa                                        |
+| --------------------- | ---------------------------------------------- |
+| `DATABASE_URL`        | Postgres async (`postgresql+asyncpg://...`)    |
+| `JWT_SECRET`          | Secret ký JWT — đổi khi deploy                 |
+| `CORS_ORIGINS`        | Origin frontend, ví dụ `http://localhost:3000` |
+| `NEXT_PUBLIC_API_URL` | Origin backend, ví dụ `http://localhost:8000`  |
+| `MEDIA_ROOT`          | Thư mục lưu ảnh                                |
+| `MAIL_BACKEND`        | `console` (dev) hoặc `smtp`                    |
+| `BANK_TRANSFER_INFO`  | Thông tin CK hiện khi checkout                 |
 
 Production: dùng `docker-compose.prod.yml` (nginx + TLS). Checklist nằm cuối `.env.example`.
-
----
-
-## Tài liệu thêm
-
-- [docs/spec/](docs/spec/) — checklist triển khai theo từng task
-- [docs/Outline hệ thống quản lý và bán sách cũ.md](docs/Outline%20hệ%20thống%20quản%20lý%20và%20bán%20sách%20cũ.md) — yêu cầu nghiệp vụ
