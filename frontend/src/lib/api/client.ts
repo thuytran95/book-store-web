@@ -3,7 +3,8 @@ import type { paths } from "./schema";
 import { parseApiError } from "./errors";
 
 /** Địa chỉ gốc của backend cho trình duyệt (không kèm `/api/v1`). */
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+export const API_URL =
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 /** Địa chỉ backend cho Server Components (trong Docker dùng tên service, không dùng localhost). */
 export const SERVER_API_URL = process.env.API_INTERNAL_URL ?? API_URL;
 
@@ -41,26 +42,33 @@ function redirectToLogin() {
   window.location.assign(`/login?next=${encodeURIComponent(next)}`);
 }
 
-/**
- * Bọc `fetch` cho trình duyệt: lỗi `{ error: {...} }` của backend -> ném `ApiError`;
- * gặp 401 -> refresh token một lần rồi gọi lại; vẫn 401 thì chuyển về trang đăng nhập.
- */
+// Bọc `fetch` cho trình duyệt
 export function browserFetch(input: Request): Promise<Response> {
   return (async () => {
+    // Clone request
     const retry = input.clone();
+    // Fetch request
     let res = await fetch(input);
+    // Nếu lỗi 401 và trình duyệt thì refresh token
     if (res.status === 401 && typeof window !== "undefined") {
+      // Lấy path của request
       const path = new URL(input.url).pathname;
+      // Nếu path không phải là path của endpoint xác thực thì refresh token
       if (!AUTH_SKIP_REFRESH.some((p) => path.startsWith(p))) {
+        // Refresh token
         if (await refreshOnce()) {
+          // Fetch request lại
           res = await fetch(retry);
         }
+        // Nếu lỗi 401 và path không phải là path của endpoint xác thực thì chuyển về trang đăng nhập
         if (res.status === 401 && !AUTH_NO_REDIRECT.includes(path)) {
           redirectToLogin();
         }
       }
     }
+    // Nếu lỗi thì ném lỗi
     if (!res.ok) throw await parseApiError(res);
+    // Trả về response
     return res;
   })();
 }

@@ -113,21 +113,23 @@ class Inventory:
         )
         return {b.id: b for b in rows}
 
+# Giữ hàng cho một đơn
     async def allocate(self, lines: list[StockLine], owner: Owner) -> None:
-        """Giữ hàng cho một đơn: được tất cả hoặc không được gì.
-
-        Gộp số lượng theo sách, khóa dòng, rồi so với số còn bán được.
-        Ném NotFound nếu sách không tồn tại, OutOfStock(book_id, requested, available) nếu thiếu.
-        """
+        # Gộp số lượng theo sách
         requested: dict[int, int] = {}
         for line in lines:
             requested[line.book_id] = requested.get(line.book_id, 0) + line.quantity
         books = await self._lock_books(requested)
+        # Kiểm tra số lượng sách còn bán được
         available = await self._available(sorted(requested), owner)
         for book_id in sorted(requested):
+            # Kiểm tra sách còn tồn tại
             if book_id not in books:
+                # Ném lỗi nếu sách không tồn tại
                 raise NotFound(f"Book {book_id} not found")
+            # Ném lỗi nếu số lượng sách còn bán được không đủ
             if requested[book_id] > available.get(book_id, 0):
+                # Ném lỗi nếu số lượng sách còn bán được không đủ
                 raise OutOfStock(book_id, requested[book_id], available.get(book_id, 0))
 
     async def commit(self, owner: Owner) -> None:

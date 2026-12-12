@@ -55,30 +55,28 @@ def generate_code() -> str:
     suffix = "".join(secrets.choice(_CODE_ALPHABET) for _ in range(6))
     return f"BS{datetime.now(UTC):%y%m%d}-{suffix}"
 
-
+# Tạo đơn hàng từ giỏ của người dùng
 async def place_order(session: AsyncSession, user: User, data: PlaceOrderIn) -> OrderDetail:
-    """Tạo đơn hàng từ giỏ của người dùng, nguyên tử trong transaction của request.
-
-    Các bước: lấy giỏ -> kiểm tra sách còn hiển thị -> tạo đơn `pending` -> giữ hàng qua
-    `Inventory.allocate` -> ghi order item với giá tại thời điểm đặt -> tính tổng tiền ->
-    ghi lịch sử trạng thái -> xóa giỏ.
-    Ném CartEmpty (giỏ trống), BookUnavailable (sách bị ẩn/xóa), OutOfStock (không đủ hàng).
-    """
+    # Lấy giỏ của người dùng
     cart = await cart_service.get_or_create_cart(session, user)
     cart_items = list(await session.scalars(select(CartItem).where(CartItem.cart_id == cart.id)))
 
+    # Lấy sách cần đặt
     wanted: dict[int, int] = {i.book_id: i.quantity for i in cart_items}
     if not wanted:
         raise CartEmpty("Cart is empty")
 
+    # Lấy sách cần đặt
     books = {
         b.id: b for b in await session.scalars(select(Book).where(Book.id.in_(list(wanted))))
     }
+    # Kiểm tra sách còn hiển thị
     for book_id in wanted:
         book = books.get(book_id)
         if book is None or not book.is_visible:
             raise BookUnavailable(f"Book {book_id} is not available", details={"book_id": book_id})
 
+    # Tạo đơn hàng
     order = Order(
         code=generate_code(),
         user_id=user.id,
@@ -92,15 +90,18 @@ async def place_order(session: AsyncSession, user: User, data: PlaceOrderIn) -> 
         total=0,
         note=data.note,
     )
-    session.add(order)
-    await session.flush()  # cần id của đơn để làm chủ của phần giữ hàng
+    # Thêm đơn hàng vào session
+    session.add(order)  
+    await session.flush()
 
+    # Giữ hàng cho đơn hàng
     inventory = Inventory(session)
     await inventory.allocate(
         [StockLine(book_id, qty) for book_id, qty in wanted.items()],
         OrderOwner(order.id),
     )
 
+    # Tính tổng tiền
     subtotal = 0
     for book_id in sorted(wanted):
         book, qty = books[book_id], wanted[book_id]
@@ -110,53 +111,62 @@ async def place_order(session: AsyncSession, user: User, data: PlaceOrderIn) -> 
         subtotal += book.price * qty
     order.subtotal = subtotal
     order.total = subtotal + order.shipping_fee
+    # Thêm lịch sử trạng thái
     session.add(OrderStatusHistory(
         order_id=order.id, from_status=None, to_status=OrderStatus.pending, actor_id=user.id
     ))
+    # Xóa giỏ
     await cart_service.clear(session, user)
     await session.flush()
+    # Lấy đơn hàng
     return await get_order(session, order.id, user)
 
-
+# Đổi trạng thái đơn hàng
 async def transition(
     session: AsyncSession, order_id: int, to: OrderStatus, actor: User,
     reason: str | None = None,
 ) -> OrderDetail:
-    """Đổi trạng thái đơn: nơi DUY NHẤT được sửa `order.status`.
-
-    Khóa dòng đơn, kiểm tra bước chuyển hợp lệ (`is_legal`) và đủ quyền (`may_transition`),
-    cập nhật tồn kho (xác nhận -> trừ kho, hủy -> hoàn kho), rồi ghi `order_status_history`.
-    `reason` chỉ dùng khi hủy. Ném NotFound / InvalidTransition / Forbidden / OutOfStock.
-    """
+    # Lấy đơn hàng
     order = await session.scalar(
         select(Order).where(Order.id == order_id).with_for_update()
         .execution_options(populate_existing=True)
     )
+    # Kiểm tra đơn hàng còn tồn tại và người dùng có quyền đổi trạng thái
     if order is None or (actor.role != UserRole.admin and order.user_id != actor.id):
+        # Ném lỗi nếu đơn hàng không tồn tại
         raise NotFound("Order not found")
+    # Lấy trạng thái hiện tại
     src = order.status
+    # Kiểm tra trạng thái chuyển đổi có hợp lệ không
     if not state_machine.is_legal(src, to):
+        # Ném lỗi nếu trạng thái chuyển đổi không hợp lệ
         raise InvalidTransition(
             f"Cannot move order from {src.value} to {to.value}",
             details={"from": src.value, "to": to.value},
         )
+    # Kiểm tra người dùng có quyền đổi trạng thái không
     if not state_machine.may_transition(actor.role, src, to):
+        # Ném lỗi nếu người dùng không có quyền đổi trạng thái
         raise Forbidden("You may not perform this transition")
-
+    # Khởi tạo tồn kho
     inventory = Inventory(session)
+    # Khởi tạo chủ đơn
     owner = OrderOwner(order.id)
-    # Inventory dựa vào trạng thái hiện tại (trước khi đổi) nên phải gọi nó trước.
+    # Nếu đổi trạng thái thành confirmed thì commit tồn kho
     if to == OrderStatus.confirmed:
+        # Commit tồn kho
         await inventory.commit(owner)
+    # Nếu đổi trạng thái thành cancelled thì release tồn kho
     elif to == OrderStatus.cancelled:
+        # Release tồn kho
         await inventory.release(owner)
         order.cancelled_reason = reason
-
-    order.status = to
+    # Thêm lịch sử trạng thái
     session.add(OrderStatusHistory(
         order_id=order.id, from_status=src, to_status=to, actor_id=actor.id
     ))
     await session.flush()
+    # Lấy đơn hàng
     return await get_order(session, order.id, actor)
 
 

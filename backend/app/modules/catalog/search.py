@@ -28,28 +28,35 @@ def _tokens(text: str) -> list[str]:
     return re.findall(r"[^\W_]+", text.lower())  # chỉ giữ chữ/số, tránh ký tự đại diện của LIKE
 
 
+# Thêm điều kiện tìm theo chữ vào câu truy vấn
 def apply_text(stmt: Select, text: str):
-    """Thêm điều kiện tìm theo chữ vào câu truy vấn; trả về (stmt, biểu thức xếp hạng).
-
-    Một cuốn sách khớp khi MỌI từ đều xuất hiện (không phân biệt dấu) trong tiêu đề hoặc tên
-    tác giả, HOẶC cả chuỗi đủ giống tiêu đề/tên tác giả (chịu sai chính tả). Dùng LEFT JOIN
-    `authors` để sách chưa có tác giả vẫn tìm được theo tiêu đề.
-    """
+    # Thêm điều kiện tìm theo chữ vào câu truy vấn
     stmt = stmt.outerjoin(Author, Author.id == Book.author_id)
+    # Tạo biểu thức xếp hạng
     plain = _unaccent(literal(text.lower().strip()))
+    # Tạo biểu thức xếp hạng cho tiêu đề
     title = _unaccent(func.lower(Book.title))
+    # Tạo biểu thức xếp hạng cho tên tác giả
     author = _unaccent(func.lower(func.coalesce(Author.name, "")))
     fuzzy = func.greatest(func.similarity(title, plain), func.similarity(author, plain))
+    # Tạo điều kiện xếp hạng
     conditions = [fuzzy > TRIGRAM_THRESHOLD]
+    # Tạo biểu thức xếp hạng
     rank = fuzzy
+    # Tách chuỗi tìm kiếm thành các từ
     tokens = _tokens(text)
+    # Nếu có từ khóa thì thêm điều kiện tìm theo từ khóa
     if tokens:
         haystack = func.concat(title, " ", author)
+        # Tạo điều kiện tìm theo từ khóa
         all_words = and_(*(
             haystack.like(func.concat("%", _unaccent(literal(t)), "%")) for t in tokens
         ))
+        # Thêm điều kiện tìm theo từ khóa vào điều kiện xếp hạng
         conditions.append(all_words)
+        # Tạo biểu thức xếp hạng cho từ khóa
         rank = fuzzy + cast(all_words, Integer)
+    # Trả về câu truy vấn và biểu thức xếp hạng
     return stmt.where(or_(*conditions)), rank
 
 
