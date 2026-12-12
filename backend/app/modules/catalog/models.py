@@ -1,3 +1,5 @@
+"""Model danh mục: `categories`, `authors`, `books`, `book_images`."""
+
 from sqlalchemy import (
     BigInteger,
     Boolean,
@@ -15,6 +17,8 @@ from app.core.db import Base, TimestampMixin
 
 
 class Category(Base, TimestampMixin):
+    """Thể loại sách; `slug` dùng cho URL và bộ lọc."""
+
     __tablename__ = "categories"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -23,6 +27,10 @@ class Category(Base, TimestampMixin):
 
 
 class Author(Base, TimestampMixin):
+    """Tác giả. Tên là duy nhất theo `lower(immutable_unaccent(name))`; chỉ mục trigram phục vụ tìm
+    kiếm.
+    """
+
     __tablename__ = "authors"
     __table_args__ = (
         Index(
@@ -43,6 +51,12 @@ class Author(Base, TimestampMixin):
 
 
 class Book(Base, TimestampMixin):
+    """Một đầu sách cũ. Mỗi sách có tối đa một tác giả và thuộc đúng một thể loại.
+
+    `quantity` chỉ được đọc/sửa qua `modules/inventory`. Ràng buộc CSDL: giá >= 0, số lượng >= 0,
+    độ mới `condition_pct` từ 10 đến 100.
+    """
+
     __tablename__ = "books"
     __table_args__ = (
         CheckConstraint("price >= 0", name="ck_books_price"),
@@ -66,10 +80,14 @@ class Book(Base, TimestampMixin):
     )
     publisher: Mapped[str | None] = mapped_column(String(255))
     published_year: Mapped[int | None] = mapped_column(SmallInteger)
+    # Giá bán, số nguyên VND.
     price: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    # Độ mới của sách cũ, tính theo phần trăm (10-100).
     condition_pct: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
+    # Số cuốn đang có trong kho (chưa trừ phần các đơn pending đang giữ).
     quantity: Mapped[int] = mapped_column(default=1, nullable=False)
+    # False = sách bị ẩn khỏi cửa hàng.
     is_visible: Mapped[bool] = mapped_column(
         Boolean, default=True, server_default=text("true"), nullable=False
     )
@@ -82,6 +100,8 @@ class Book(Base, TimestampMixin):
 
 
 class BookImage(Base):
+    """Ảnh của sách; `position` quyết định thứ tự, ảnh đầu tiên là ảnh bìa."""
+
     __tablename__ = "book_images"
 
     id: Mapped[int] = mapped_column(primary_key=True)

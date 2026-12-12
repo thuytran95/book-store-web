@@ -5,14 +5,18 @@ import { api } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { CART_KEY } from "@/features/cart/hooks/use-cart";
 
+/** Dữ liệu đặt hàng: người nhận, điện thoại, địa chỉ, phương thức thanh toán, ghi chú. */
 export type PlaceOrderIn = components["schemas"]["PlaceOrderIn"];
+/** Chi tiết đơn: dòng hàng, lịch sử trạng thái, các bước chuyển được phép. */
 export type OrderDetail = components["schemas"]["OrderDetail"];
+/** Dòng tóm tắt đơn trong danh sách. */
 export type OrderSummary = components["schemas"]["OrderSummary"];
 
 /**
- * Place an order from the cart. Errors (switch on `ApiError.code`):
- * - OUT_OF_STOCK: `details.book_id`, `requested`, `available`
+ * Đặt hàng từ giỏ. Lỗi (phân biệt bằng `ApiError.code`):
+ * - OUT_OF_STOCK: kèm `details.book_id`, `requested`, `available`
  * - CART_EMPTY, BOOK_UNAVAILABLE, VALIDATION_ERROR
+ * Xong (kể cả lỗi) tải lại giỏ, danh sách đơn và sách vì tồn kho có thể đã đổi.
  */
 export function usePlaceOrder() {
   const qc = useQueryClient();
@@ -31,6 +35,7 @@ export function usePlaceOrder() {
   });
 }
 
+/** Danh sách đơn của người mua, phân trang; giữ dữ liệu trang cũ trong lúc tải trang mới. */
 export function useOrders(page = 1, size = 10) {
   return useQuery({
     queryKey: ["orders", page],
@@ -42,6 +47,7 @@ export function useOrders(page = 1, size = 10) {
   });
 }
 
+/** Chi tiết một đơn theo id (chỉ chạy khi id hợp lệ). */
 export function useOrder(id: number) {
   return useQuery({
     queryKey: ["order", id],
@@ -55,7 +61,7 @@ export function useOrder(id: number) {
   });
 }
 
-/** Errors: INVALID_TRANSITION (order no longer pending). */
+/** Người mua hủy đơn (kèm lý do tùy chọn). Lỗi: INVALID_TRANSITION khi đơn không còn `pending`. */
 export function useCancelOrder() {
   const qc = useQueryClient();
   return useMutation({

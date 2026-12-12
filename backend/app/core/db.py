@@ -1,3 +1,5 @@
+"""Kết nối CSDL: engine async, session factory, lớp Base và mixin thời gian."""
+
 from collections.abc import AsyncIterator
 from datetime import datetime
 
@@ -12,11 +14,11 @@ SessionLocal = async_sessionmaker(engine, expire_on_commit=False)
 
 
 class Base(DeclarativeBase):
-    pass
+    """Lớp cơ sở của mọi model SQLAlchemy."""
 
 
 class TimestampMixin:
-    """created_at / updated_at (timestamptz) for every table."""
+    """Thêm cột created_at / updated_at (timestamptz) do CSDL tự điền."""
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
@@ -27,7 +29,8 @@ class TimestampMixin:
 
 
 async def get_session() -> AsyncIterator[AsyncSession]:
-    """Request-scoped session; commits on success, rolls back on error."""
+    """Session theo từng request: commit khi thành công, rollback khi có lỗi (commit đúng một lần).
+    """
     async with SessionLocal() as session:
         try:
             yield session

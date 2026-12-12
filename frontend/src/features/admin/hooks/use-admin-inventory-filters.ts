@@ -10,15 +10,22 @@ import {
   parseStockTab,
 } from "../inventory/types";
 
+/** Số dòng mỗi trang ở bảng kho. */
 const PAGE_SIZE = 20;
 
+/** Đọc số trang từ URL; giá trị sai thì về trang 1. */
 function parsePage(raw: string | null): number {
   const n = Number(raw);
   return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 1;
 }
 
+/** Các khóa bộ lọc của trang kho nằm trên URL. */
 export type InventoryFilterKey = "q" | "cat" | "author_id" | "cond" | "sort" | "page" | "status";
 
+/**
+ * Trạng thái bộ lọc trang kho sách nằm trên URL: `q`, `cat`, `cond`, `author_id`, `sort`, `page`, `status`.
+ * Trả về `filters` (đã chuyển sang tham số API), hàm đổi bộ lọc và số bộ lọc đang bật.
+ */
 export function useAdminInventoryFilters() {
   const router = useRouter();
   const pathname = usePathname();
@@ -64,7 +71,7 @@ export function useAdminInventoryFilters() {
     [setParams],
   );
 
-  /** "Xóa bộ lọc": clears keyword, category, condition, author; keeps the status tab and sort. */
+  /** "Xóa bộ lọc": xóa từ khóa, thể loại, độ mới, tác giả; giữ nguyên tab trạng thái và sắp xếp. */
   const resetFilters = useCallback(() => {
     setParams({ q: null, cat: null, cond: null, author_id: null }, true);
   }, [setParams]);

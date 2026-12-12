@@ -1,3 +1,5 @@
+"""Nghiệp vụ người dùng: cập nhật hồ sơ (người mua) và quản lý tài khoản (admin)."""
+
 import re
 from datetime import UTC, datetime, timedelta
 
@@ -15,12 +17,16 @@ from app.modules.users.schemas import (
     UserUpdate,
 )
 
+# Số ngày gần đây để tính "đăng ký trong tuần".
 NEW_USER_DAYS = 7
+# Đơn đang xử lý (chưa hoàn tất/hủy) - dùng đếm active_order_count.
 ACTIVE_ORDER_STATUSES = (OrderStatus.pending, OrderStatus.confirmed, OrderStatus.shipping)
+# Chỉ tìm theo số điện thoại khi người dùng gõ từ ngần này chữ số trở lên.
 MIN_PHONE_DIGITS = 3
 
 
 async def update_profile(session: AsyncSession, user: User, data: UserUpdate) -> User:
+    """Cập nhật hồ sơ của chính người dùng (chỉ các trường được gửi lên)."""
     for key, value in data.model_dump(exclude_unset=True).items():
         setattr(user, key, value)
     await session.flush()
@@ -30,7 +36,7 @@ async def update_profile(session: AsyncSession, user: User, data: UserUpdate) ->
 # ---- admin ----
 
 def _order_counts():
-    """Per-user order totals, one grouped subquery (no N+1)."""
+    """Subquery đếm đơn theo từng người dùng (tổng và đang xử lý), gộp một lần để tránh N+1."""
     return (
         select(
             Order.user_id.label("user_id"),
@@ -45,6 +51,9 @@ def _order_counts():
 
 
 def _admin_rows() -> Select:
+    """Câu truy vấn gốc cho admin: User + số đơn (LEFT JOIN nên user chưa có đơn vẫn xuất hiện, đếm
+    0).
+    """
     counts = _order_counts()
     return select(
         User,
@@ -54,6 +63,7 @@ def _admin_rows() -> Select:
 
 
 def _to_admin_read(user: User, order_count: int, active_count: int) -> AdminUserRead:
+    """Ghép User và số đơn thành AdminUserRead."""
     row = AdminUserRead.model_validate(user)
     row.order_count = order_count
     row.active_order_count = active_count
@@ -61,6 +71,7 @@ def _to_admin_read(user: User, order_count: int, active_count: int) -> AdminUser
 
 
 def _search_clause(term: str):
+    """Điều kiện tìm user: tên (không phân biệt dấu), email, hoặc số điện thoại (từ 3 chữ số)."""
     like = f"%{term}%"
     clauses = [
         func.immutable_unaccent(User.full_name).ilike(func.immutable_unaccent(like)),
@@ -78,6 +89,9 @@ async def list_users(
     search: str | None,
     status: UserStatusFilter | None = None,
 ) -> Page[AdminUserRead]:
+    """Danh sách người dùng cho admin: tìm kiếm, lọc theo trạng thái (đang hoạt động / đã khóa),
+    phân trang, mới nhất trước.
+    """
     conditions = []
     term = (search or "").strip()
     if term:
@@ -100,6 +114,7 @@ async def list_users(
 
 
 async def user_counts(session: AsyncSession) -> UserCounts:
+    """Đếm số tài khoản: tất cả, đang hoạt động, đã khóa và mới đăng ký trong 7 ngày."""
     since = datetime.now(UTC) - timedelta(days=NEW_USER_DAYS)
     row = (
         await session.execute(
@@ -115,6 +130,7 @@ async def user_counts(session: AsyncSession) -> UserCounts:
 
 
 async def _admin_read(session: AsyncSession, user_id: int) -> AdminUserRead:
+    """Đọc lại một user (kèm số đơn) sau khi thay đổi."""
     row = (await session.execute(_admin_rows().where(User.id == user_id))).one()
     return _to_admin_read(*row)
 
@@ -122,6 +138,11 @@ async def _admin_read(session: AsyncSession, user_id: int) -> AdminUserRead:
 async def set_locked(
     session: AsyncSession, admin: User, user_id: int, locked: bool
 ) -> AdminUserRead:
+    """Khóa / mở khóa tài khoản (admin).
+
+    Không cho khóa chính mình (`CANNOT_LOCK_SELF`) hay tài khoản admin khác (`CANNOT_LOCK_ADMIN`).
+    Khi khóa ghi `locked_at`, khi mở khóa xóa `locked_at`.
+    """
     user = await session.get(User, user_id)
     if user is None:
         raise NotFound("User not found")

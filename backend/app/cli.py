@@ -1,4 +1,4 @@
-"""Operational commands.
+"""Lệnh vận hành (chạy bằng dòng lệnh).
 
     python -m app.cli seed-admin --email admin@example.com --password secret --name "Admin"
     python -m app.cli seed-demo
@@ -23,6 +23,9 @@ Handler = Callable[[AsyncSession], Awaitable[None]]
 
 
 async def _run(fn: Handler) -> None:
+    """Chạy `fn` trong một session riêng: commit khi thành công, rollback khi lỗi (CLI không đi qua
+    `get_session`).
+    """
     async with SessionLocal() as session:
         try:
             await fn(session)
@@ -33,6 +36,7 @@ async def _run(fn: Handler) -> None:
 
 
 async def seed_admin(email: str, password: str, name: str) -> None:
+    """Tạo tài khoản admin đầu tiên; nếu email đã có thì nâng lên admin và đặt lại mật khẩu/tên."""
     async def inner(session: AsyncSession) -> None:
         user = await session.scalar(select(User).where(User.email == email))
         if user is None:
@@ -55,6 +59,9 @@ async def seed_admin(email: str, password: str, name: str) -> None:
 
 
 async def seed_demo() -> None:
+    """Thêm dữ liệu mẫu (thể loại, tác giả, sách) nếu danh mục đang trống; chạy lại không nhân đôi
+    dữ liệu.
+    """
     async def inner(session: AsyncSession) -> None:
         if await session.scalar(select(Category.id).limit(1)):
             print("Demo data already present, skipping")
@@ -96,6 +103,7 @@ async def seed_demo() -> None:
 
 
 def main() -> None:
+    """Điểm vào CLI: đọc đối số `seed-admin` / `seed-demo` và chạy lệnh tương ứng."""
     parser = argparse.ArgumentParser(prog="app.cli")
     sub = parser.add_subparsers(dest="cmd", required=True)
 

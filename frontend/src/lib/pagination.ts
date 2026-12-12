@@ -1,26 +1,29 @@
-/** Pure pagination math, shared by the pagination hooks and components. Pages are 1-based. */
+/** Phép tính phân trang thuần túy, dùng chung cho hook và component. Trang đánh số từ 1. */
 
+/** Một nút trang: số trang hoặc dấu "…" (khoảng bị rút gọn). */
 export type PageItem = number | "…";
 
+/** Thông tin một trang: vị trí, tổng số và khoảng phần tử đang hiển thị. */
 export type PageInfo = {
-  /** Current page, clamped to `1..pageCount`. */
+  /** Trang hiện tại, đã giới hạn trong `1..pageCount`. */
   page: number;
   pageCount: number;
   total: number;
   pageSize: number;
-  /** 1-based index of the first item on the page (0 when there are no items). */
+  /** Số thứ tự (từ 1) của phần tử đầu trang; 0 khi không có phần tử. */
   start: number;
-  /** 1-based index of the last item on the page (0 when there are no items). */
+  /** Số thứ tự (từ 1) của phần tử cuối trang; 0 khi không có phần tử. */
   end: number;
-  /** 0-based offset of the first item, for `slice(offset, offset + pageSize)` or an API `offset`. */
+  /** Vị trí (từ 0) của phần tử đầu trang, dùng cho `slice(offset, offset + pageSize)` hoặc `offset` của API. */
   offset: number;
 };
 
+/** Số trang tối thiểu là 1, kể cả khi danh sách rỗng. */
 export function getPageCount(total: number, pageSize: number): number {
   return Math.max(1, Math.ceil(total / pageSize));
 }
 
-/** Clamps `page` and derives the item range shown on it. */
+/** Giới hạn `page` trong phạm vi hợp lệ và tính khoảng phần tử hiển thị trên trang đó. */
 export function getPageInfo(page: number, pageSize: number, total: number): PageInfo {
   const pageCount = getPageCount(total, pageSize);
   const current = Math.min(Math.max(1, page), pageCount);
@@ -36,7 +39,7 @@ export function getPageInfo(page: number, pageSize: number, total: number): Page
   };
 }
 
-/** Page buttons to render: all pages up to 7, otherwise first, last, neighbours of `page` and gaps. */
+/** Các nút trang cần vẽ: tối đa 7 trang thì hiện hết; nhiều hơn thì hiện trang đầu, cuối, hai bên trang hiện tại và dấu "…". */
 export function getPageWindow(page: number, pageCount: number): PageItem[] {
   if (pageCount <= 7) return Array.from({ length: pageCount }, (_, i) => i + 1);
   const pages: PageItem[] = [1];

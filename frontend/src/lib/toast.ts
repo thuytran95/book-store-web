@@ -1,15 +1,17 @@
 import { toast as sonner } from "sonner";
 
+/** Loại thông báo: thành công, lỗi hoặc thông tin. */
 export type ToastKind = "success" | "error" | "info";
 
+/** Tùy chọn thêm cho thông báo. */
 export type ToastOptions = {
-  /** Button inside the toast, e.g. "Hoàn tác". */
+  /** Nút trong thông báo, vd "Hoàn tác". */
   action?: { label: string; onClick: () => void };
-  /** Milliseconds; defaults to sonner's. */
+  /** Thời gian hiển thị (mili giây); mặc định theo sonner. */
   duration?: number;
 };
 
-/** Thin wrapper over sonner so hooks do not depend on UI details. `<Toaster />` is in the root layout. */
+/** Lớp bọc mỏng quanh sonner để hook không phụ thuộc chi tiết UI. `<Toaster />` nằm ở layout gốc. */
 export function toast(message: string, kind: ToastKind = "info", options?: ToastOptions) {
   if (kind === "success") sonner.success(message, options);
   else if (kind === "error") sonner.error(message, options);

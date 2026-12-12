@@ -1,7 +1,10 @@
+/** Bộ lọc danh sách sách ở trang công khai và cách chuyển qua lại giữa URL, đối tượng và query của API. */
+
 import type { components } from "./api/schema";
 
 export type BookSort = components["schemas"]["BookSort"];
 
+/** Điều kiện tìm sách: chữ, thể loại, khoảng giá, độ mới tối thiểu, còn hàng, sắp xếp, phân trang. */
 export type BookQuery = {
   text?: string;
   category?: string;
@@ -14,24 +17,28 @@ export type BookQuery = {
   size: number;
 };
 
+/** Số sách mỗi trang mặc định ở cửa hàng. */
 export const DEFAULT_PAGE_SIZE = 24;
+/** Các kiểu sắp xếp được phép ở trang công khai. */
 const SORTS: BookSort[] = ["newest", "price_asc", "price_desc", "relevance"];
 
 type Params = Record<string, string | string[] | undefined> | URLSearchParams;
 
+/** Lấy một tham số dạng chuỗi từ `searchParams` của Next hoặc `URLSearchParams`. */
 function get(p: Params, key: string): string | undefined {
   if (p instanceof URLSearchParams) return p.get(key) ?? undefined;
   const v = p[key];
   return Array.isArray(v) ? v[0] : v;
 }
 
+/** Chuỗi -> số; rỗng hoặc không phải số hợp lệ thì trả về undefined. */
 function num(v: string | undefined): number | undefined {
   if (v === undefined || v === "") return undefined;
   const n = Number(v);
   return Number.isFinite(n) ? n : undefined;
 }
 
-/** URL search params -> BookQuery (works with Next `searchParams` and `URLSearchParams`). */
+/** Tham số URL -> BookQuery (chạy được với `searchParams` của Next và `URLSearchParams`). Giá trị sai sẽ bị bỏ/chuẩn hóa (page >= 1, size 1-100). */
 export function parseBookQuery(p: Params): BookQuery {
   const sort = get(p, "sort") as BookSort | undefined;
   return {
@@ -47,7 +54,7 @@ export function parseBookQuery(p: Params): BookQuery {
   };
 }
 
-/** BookQuery -> URL search params, omitting defaults. */
+/** BookQuery -> tham số URL, bỏ qua các giá trị mặc định để URL gọn. */
 export function toSearchParams(q: Partial<BookQuery>): URLSearchParams {
   const sp = new URLSearchParams();
   const set = (k: string, v: unknown) => {
@@ -65,7 +72,7 @@ export function toSearchParams(q: Partial<BookQuery>): URLSearchParams {
   return sp;
 }
 
-/** BookQuery -> API query params. */
+/** BookQuery -> tham số query gửi cho API `GET /books`. */
 export function toApiQuery(q: BookQuery) {
   return {
     text: q.text,

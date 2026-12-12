@@ -1,5 +1,7 @@
 "use client";
 
+// Hook xác thực: đăng nhập, đăng ký, đăng xuất. Mọi lời gọi đi qua `api` có kiểu của lib/api.
+
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api/client";
@@ -9,14 +11,14 @@ import { SESSION_KEY } from "@/lib/session";
 type LoginIn = components["schemas"]["LoginIn"];
 type RegisterIn = components["schemas"]["RegisterIn"];
 
-/** Only allow same-site relative redirects. */
+/** Chỉ cho phép chuyển hướng tới đường dẫn nội bộ (chặn `//host` và URL tuyệt đối để tránh open redirect). */
 export function safeNext(next: string | null | undefined, fallback = "/"): string {
   return next && next.startsWith("/") && !next.startsWith("//") ? next : fallback;
 }
 
 /**
- * Login. Errors: INVALID_CREDENTIALS, ACCOUNT_LOCKED (switch on `ApiError.code`).
- * On success refreshes the session and navigates to `next`.
+ * Đăng nhập. Lỗi: INVALID_CREDENTIALS, ACCOUNT_LOCKED (phân biệt bằng `ApiError.code`).
+ * Thành công: cập nhật cache phiên, tải lại dữ liệu rồi chuyển tới `next` (admin mặc định vào `/admin`).
  */
 export function useLogin(next?: string | null) {
   const qc = useQueryClient();
@@ -35,7 +37,7 @@ export function useLogin(next?: string | null) {
   });
 }
 
-/** Register. Errors: EMAIL_TAKEN, VALIDATION_ERROR. Logs in afterwards via `useLogin` by the caller. */
+/** Đăng ký. Lỗi: EMAIL_TAKEN, VALIDATION_ERROR. Việc đăng nhập sau đó do nơi gọi thực hiện qua `useLogin`. */
 export function useRegister() {
   return useMutation({
     mutationFn: async (body: RegisterIn) => {
@@ -46,6 +48,7 @@ export function useRegister() {
   });
 }
 
+/** Đăng xuất: xóa cookie ở server, xóa toàn bộ cache, về trang chủ (chạy cả khi API lỗi nhờ `onSettled`). */
 export function useLogout() {
   const qc = useQueryClient();
   const router = useRouter();

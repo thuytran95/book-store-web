@@ -7,8 +7,10 @@ import { api } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { toApiQuery } from "@/lib/book-query";
 
+/** Một trang kết quả danh sách sách. */
 export type BookPage = components["schemas"]["Page_BookCard_"];
 
+/** Các tab sách ở trang chủ: tab đầu dùng dữ liệu server render sẵn, đổi tab mới gọi API. */
 export function useHomeBookTabs(initialTabId: HomeBookTabId, initialBooks: BookPage) {
   const [activeTabId, setActiveTabId] = useState<HomeBookTabId>(initialTabId);
 

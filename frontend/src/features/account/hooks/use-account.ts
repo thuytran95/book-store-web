@@ -5,14 +5,16 @@ import { api } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { SESSION_KEY, useSession } from "@/lib/session";
 
+/** Các trường hồ sơ được phép sửa. */
 export type UserUpdate = components["schemas"]["UserUpdate"];
 
-/** Profile shares the `["me"]` cache with the session. */
+/** Hồ sơ người dùng; dùng chung cache `["me"]` với phiên đăng nhập. */
 export function useProfile() {
   const { session, isLoading } = useSession();
   return { data: session?.user ?? null, isLoading };
 }
 
+/** Cập nhật hồ sơ (`PATCH /me`) và ghi kết quả vào cache phiên. */
 export function useUpdateProfile() {
   const qc = useQueryClient();
   return useMutation({

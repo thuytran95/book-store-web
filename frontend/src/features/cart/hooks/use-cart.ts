@@ -8,10 +8,14 @@ import type { components } from "@/lib/api/schema";
 import { useSession } from "@/lib/session";
 import { toast } from "@/lib/toast";
 
+/** Giỏ hàng theo schema của backend. */
 export type Cart = components["schemas"]["CartRead"];
+/** Khóa cache TanStack Query của giỏ hàng. */
 export const CART_KEY = ["cart"] as const;
+/** Giỏ rỗng dùng cho khách chưa đăng nhập hoặc khi chưa tải xong. */
 const EMPTY: Cart = { items: [], total: 0 };
 
+/** Trả về giỏ mới sau khi đặt số lượng một sách (0 = bỏ dòng) và tính lại tổng; dùng cho cập nhật lạc quan. */
 function withQty(cart: Cart, bookId: number, qty: number): Cart {
   const items = cart.items
     .map((i) =>
@@ -23,13 +27,14 @@ function withQty(cart: Cart, bookId: number, qty: number): Cart {
   return { items, total: items.reduce((s, i) => s + i.line_total, 0) };
 }
 
+/** Đổi lỗi tồn kho (OUT_OF_STOCK / BOOK_UNAVAILABLE) thành thông báo; lỗi khác trả null. */
 function stockMessage(e: unknown): string | null {
   if (hasCode(e, "OUT_OF_STOCK")) return "Sách không đủ số lượng trong kho.";
   if (hasCode(e, "BOOK_UNAVAILABLE")) return "Sách này hiện không còn bán.";
   return null;
 }
 
-/** Shared optimistic mutation: apply `patch` to the cached cart, roll back on error. */
+/** Mutation lạc quan dùng chung: áp `patch` lên giỏ trong cache ngay, lỗi thì hoàn lại bản cũ, xong thì tải lại từ server. */
 function useCartMutation<V>(
   mutationFn: (v: V) => Promise<unknown>,
   patch: (cart: Cart, v: V) => Cart,
@@ -52,7 +57,10 @@ function useCartMutation<V>(
   });
 }
 
-/** Cart for the signed-in user. Guests get an empty cart and no request. */
+/**
+ * Giỏ hàng của người dùng đang đăng nhập (khách nhận giỏ rỗng và không gọi API).
+ * Trả về danh sách dòng, tổng tiền, tổng số cuốn và các hàm `setQty` / `remove` / `clear`.
+ */
 export function useCart() {
   const { session, isLoading: sessionLoading } = useSession();
   const query = useQuery({
@@ -101,14 +109,14 @@ export function useCart() {
   };
 }
 
-/** Header badge: guests see 0. */
+/** Số cuốn trong giỏ cho huy hiệu trên header (khách thấy 0). */
 export function useCartCount() {
   return useCart().count;
 }
 
 /**
- * Add to cart from book cards/detail. Guests are redirected to login.
- * `quantity` is the amount to add on top of what is already in the cart.
+ * Thêm sách vào giỏ từ thẻ sách / trang chi tiết. Khách được chuyển tới trang đăng nhập.
+ * `quantity` là số lượng cộng thêm vào số đang có trong giỏ.
  */
 export function useAddToCart() {
   const router = useRouter();
@@ -116,12 +124,12 @@ export function useAddToCart() {
   const { session } = useSession();
 
   return useMutation({
-    // Run add-to-cart calls one after another (across every button on the page), so each
-    // read-then-PUT sees the result of the previous one instead of the same stale quantity.
+    // Chạy tuần tự các lệnh thêm vào giỏ (trên mọi nút của trang) để mỗi lần đọc-rồi-PUT
+    // thấy kết quả của lần trước thay vì cùng một số lượng cũ.
     scope: { id: "cart-add" },
     mutationFn: async ({ bookId, quantity = 1 }: { bookId: number; quantity?: number }) => {
-      // The PUT sets an absolute quantity, so read the current cart from the server,
-      // not from the (possibly stale) query cache.
+      // PUT đặt số lượng tuyệt đối nên phải đọc giỏ hiện tại từ server,
+      // không đọc từ cache có thể đã cũ.
       await qc.cancelQueries({ queryKey: CART_KEY });
       const { data: current } = await api.GET("/api/v1/cart");
       const existing = current?.items.find((i) => i.book.id === bookId)?.quantity ?? 0;
@@ -129,7 +137,7 @@ export function useAddToCart() {
         params: { path: { book_id: bookId } },
         body: { quantity: existing + quantity },
       });
-      // Update the header badge right away from the server response.
+      // Cập nhật huy hiệu giỏ hàng ở header ngay từ phản hồi của server.
       if (data) qc.setQueryData<Cart>(CART_KEY, data);
       return data;
     },

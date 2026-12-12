@@ -1,6 +1,6 @@
-"""Catalog search: unaccent (Vietnamese) word matching + pg_trgm typo tolerance.
+"""Tìm kiếm sách: so khớp từng từ không dấu (tiếng Việt) + chịu sai chính tả bằng pg_trgm.
 
-Callers only see `BookQuery -> (books, total)`.
+Nơi gọi chỉ cần biết `BookQuery -> (danh sách sách, tổng số)`.
 """
 
 import re
@@ -12,24 +12,28 @@ from sqlalchemy.orm import selectinload
 from app.modules.catalog.models import Author, Book, Category
 from app.modules.catalog.schemas import BookQuery, BookSort, StockStatus
 
+# Ngưỡng độ giống (pg_trgm similarity) để coi là "gần đúng" khi gõ sai chính tả.
 TRIGRAM_THRESHOLD = 0.3
+# Mã kho do admin nhập: "MS-00012", "ms12" hoặc "12" -> id sách 12.
 STOCK_CODE_RE = re.compile(r"^\s*(?:ms-?)?0*(\d{1,9})\s*$", re.IGNORECASE)
 
 
 def _unaccent(col):
+    """Bỏ dấu tiếng Việt bằng hàm SQL `immutable_unaccent` (tạo ở migration 0004)."""
     return func.immutable_unaccent(col)
 
 
 def _tokens(text: str) -> list[str]:
-    return re.findall(r"[^\W_]+", text.lower())  # letters/digits only: no LIKE wildcards
+    """Tách chuỗi tìm kiếm thành các từ."""
+    return re.findall(r"[^\W_]+", text.lower())  # chỉ giữ chữ/số, tránh ký tự đại diện của LIKE
 
 
 def apply_text(stmt: Select, text: str):
-    """Returns (stmt, rank_expression).
+    """Thêm điều kiện tìm theo chữ vào câu truy vấn; trả về (stmt, biểu thức xếp hạng).
 
-    Matches when every word appears (accent-insensitive) in title/author name, or when the
-    whole text is close enough to the title/author name (typo tolerance). Joins `authors`
-    (outer: books without an author still match on title).
+    Một cuốn sách khớp khi MỌI từ đều xuất hiện (không phân biệt dấu) trong tiêu đề hoặc tên
+    tác giả, HOẶC cả chuỗi đủ giống tiêu đề/tên tác giả (chịu sai chính tả). Dùng LEFT JOIN
+    `authors` để sách chưa có tác giả vẫn tìm được theo tiêu đề.
     """
     stmt = stmt.outerjoin(Author, Author.id == Book.author_id)
     plain = _unaccent(literal(text.lower().strip()))
@@ -50,6 +54,11 @@ def apply_text(stmt: Select, text: str):
 
 
 def build_filters(q: BookQuery, *, public: bool = True) -> list:
+    """Dựng danh sách điều kiện WHERE từ BookQuery.
+
+    public=True (khách): chỉ lấy sách đang hiển thị.
+    public=False (admin): thêm lọc hiển thị và lọc theo tình trạng kho (stock).
+    """
     filters = []
     if public:
         filters.append(Book.is_visible.is_(True))
@@ -84,12 +93,14 @@ def build_filters(q: BookQuery, *, public: bool = True) -> list:
 async def search_books(
     session: AsyncSession, q: BookQuery, *, public: bool = True
 ) -> tuple[list[Book], int]:
+    """Tìm sách theo bộ lọc + chữ + sắp xếp + phân trang; trả về (sách trong trang, tổng số khớp).
+    """
     stmt = select(Book).where(and_(*build_filters(q, public=public)))
     rank = None
     if q.text and q.text.strip():
         code = None if public else STOCK_CODE_RE.match(q.text)
         if code:
-            # Admin: "MS-00012" / "12" finds book #12 (stock code), plus any text matches.
+            # Admin: "MS-00012" / "12" tìm được sách #12 (mã kho), cộng thêm các kết quả khớp chữ.
             text_stmt, rank = apply_text(select(Book.id), q.text)
             stmt = stmt.where(or_(Book.id == int(code.group(1)), Book.id.in_(text_stmt)))
         else:

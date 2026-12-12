@@ -11,6 +11,7 @@ router = APIRouter(
 )
 
 
+# GET /admin/inventory/overview: số liệu tổng quan kho.
 @router.get("/overview", response_model=InventoryOverview)
 async def overview(session: SessionDep) -> InventoryOverview:
     return await service.inventory_overview(session)

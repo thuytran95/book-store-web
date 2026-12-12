@@ -2,7 +2,7 @@ import { cache } from "react";
 import { serverApi } from "./api/server";
 import type { Session } from "./session";
 
-/** Session for Server Components (calls `/me` with the request cookies). Null if logged out. */
+/** Phiên cho Server Components (gọi `/me` kèm cookie của request). Null nếu chưa đăng nhập; được cache trong một lần render. */
 export const getSession = cache(async (): Promise<Session | null> => {
   try {
     const api = await serverApi();

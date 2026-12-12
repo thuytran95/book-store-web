@@ -4,12 +4,15 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "./api/client";
 import type { components } from "./api/schema";
 
+/** Người dùng đang đăng nhập, theo schema của backend. */
 export type User = components["schemas"]["UserRead"];
+/** Phiên đăng nhập: người dùng và vai trò (`buyer` | `admin`). */
 export type Session = { user: User; role: User["role"] };
 
+/** Khóa cache TanStack Query của phiên (`["me"]`). */
 export const SESSION_KEY = ["me"] as const;
 
-/** Client hook: `{ user, role }` or null when logged out. Shares the `["me"]` cache. */
+/** Hook client: trả `{ session, isLoading }`; `session` là null khi chưa đăng nhập. Dùng chung cache `["me"]`. */
 export function useSession() {
   const query = useQuery({
     queryKey: SESSION_KEY,

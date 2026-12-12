@@ -1,3 +1,6 @@
+"""Điểm vào của backend: dựng ứng dụng FastAPI, middleware, router dưới /api/v1 và thư mục /media.
+"""
+
 from pathlib import Path
 
 from fastapi import APIRouter, FastAPI
@@ -23,6 +26,9 @@ API_PREFIX = "/api/v1"
 
 
 def create_app() -> FastAPI:
+    """Tạo ứng dụng: bộ xử lý lỗi, giới hạn tần suất, request-id, CORS (chỉ origin của frontend),
+    mọi router dưới `/api/v1`, endpoint `/health` và phục vụ ảnh tĩnh ở `/media`.
+    """
     settings = get_settings()
     setup_logging()
     app = FastAPI(title="Book Store API", openapi_url=f"{API_PREFIX}/openapi.json",
@@ -42,6 +48,7 @@ def create_app() -> FastAPI:
 
     api = APIRouter(prefix=API_PREFIX)
 
+    # Kiểm tra sống (dùng cho giám sát / healthcheck).
     @api.get("/health", tags=["health"])
     async def health() -> dict[str, str]:
         return {"status": "ok"}

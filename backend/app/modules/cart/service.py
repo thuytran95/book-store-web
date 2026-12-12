@@ -1,3 +1,9 @@
+"""Nghiệp vụ giỏ hàng: mỗi người dùng một giỏ, tạo khi dùng lần đầu.
+
+Giỏ chỉ hiển thị số còn bán được; việc giữ hàng thật xảy ra khi đặt đơn
+(`orders.service.place_order`).
+"""
+
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -11,7 +17,7 @@ from app.modules.users.models import User
 
 
 async def get_or_create_cart(session: AsyncSession, user: User) -> Cart:
-    """The cart is created lazily on first use."""
+    """Lấy giỏ của user; chưa có thì tạo mới (tạo lười, lần dùng đầu tiên)."""
     cart = await session.scalar(select(Cart).where(Cart.user_id == user.id))
     if cart is None:
         cart = Cart(user_id=user.id)
@@ -21,6 +27,7 @@ async def get_or_create_cart(session: AsyncSession, user: User) -> Cart:
 
 
 async def get_cart(session: AsyncSession, user: User) -> CartRead:
+    """Giỏ hàng đầy đủ: từng dòng (sách, số lượng, còn bán được, thành tiền) và tổng tiền."""
     cart = await get_or_create_cart(session, user)
     rows = await session.execute(
         select(CartItem, Book)
@@ -30,7 +37,7 @@ async def get_cart(session: AsyncSession, user: User) -> CartRead:
         .order_by(CartItem.book_id)
     )
     pairs = list(rows)
-    # Display only: the cart never allocates stock.
+    # Chỉ để hiển thị: giỏ hàng không bao giờ giữ hàng.
     available = await Inventory(session).available(b.id for _, b in pairs)
     items = [
         CartItemRead(
@@ -49,6 +56,10 @@ async def get_cart(session: AsyncSession, user: User) -> CartRead:
 
 
 async def set_item(session: AsyncSession, user: User, book_id: int, quantity: int) -> CartRead:
+    """Đặt số lượng của một sách trong giỏ (thêm mới hoặc ghi đè); quantity = 0 nghĩa là xóa dòng.
+
+    Ném BookUnavailable nếu sách bị ẩn/không có, OutOfStock nếu số lượng vượt số còn bán được.
+    """
     cart = await get_or_create_cart(session, user)
     if quantity == 0:
         await remove_item(session, user, book_id)
@@ -69,6 +80,7 @@ async def set_item(session: AsyncSession, user: User, book_id: int, quantity: in
 
 
 async def remove_item(session: AsyncSession, user: User, book_id: int) -> None:
+    """Xóa một sách khỏi giỏ (không lỗi nếu không có)."""
     cart = await get_or_create_cart(session, user)
     await session.execute(
         delete(CartItem).where(CartItem.cart_id == cart.id, CartItem.book_id == book_id)
@@ -76,5 +88,6 @@ async def remove_item(session: AsyncSession, user: User, book_id: int) -> None:
 
 
 async def clear(session: AsyncSession, user: User) -> None:
+    """Xóa toàn bộ giỏ (gọi sau khi đặt đơn thành công)."""
     cart = await get_or_create_cart(session, user)
     await session.execute(delete(CartItem).where(CartItem.cart_id == cart.id))

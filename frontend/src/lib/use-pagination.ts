@@ -3,12 +3,13 @@
 import { useMemo, useState } from "react";
 import { getPageInfo, type PageInfo } from "./pagination";
 
+/** Thông tin phân trang kèm hàm đổi trang. */
 export type Pagination = PageInfo & { setPage: (page: number) => void };
 
 /**
- * Page state for a list of `total` items. The page is clamped, so it stays valid when the list
- * shrinks (e.g. after deleting the last item of the last page). Use with server paging by passing
- * the API `total` and sending `page` / `pageSize` in the request.
+ * Trạng thái trang cho danh sách `total` phần tử. Trang luôn được giới hạn nên vẫn hợp lệ khi
+ * danh sách co lại (vd xóa phần tử cuối của trang cuối). Với phân trang phía server: truyền `total`
+ * từ API và gửi `page` / `pageSize` trong request.
  */
 export function usePagination({
   total,
@@ -24,7 +25,7 @@ export function usePagination({
   return { ...info, setPage };
 }
 
-/** Client-side paging for a list that is already loaded. Returns the items of the current page. */
+/** Phân trang phía client cho danh sách đã tải sẵn; trả về các phần tử của trang hiện tại (`pageItems`). */
 export function useClientPagination<T>(
   items: readonly T[] | undefined,
   pageSize = 10,

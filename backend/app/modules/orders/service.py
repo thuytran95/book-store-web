@@ -1,3 +1,9 @@
+"""Nghiệp vụ đơn hàng: đặt hàng từ giỏ, đổi trạng thái, xem/tìm đơn, đếm theo trạng thái.
+
+Mọi hàm nhận `session` đầu tiên và không commit (`get_session` commit một lần mỗi request).
+Tồn kho chỉ được đụng tới thông qua lớp `Inventory`; trạng thái chỉ đổi qua `transition`.
+"""
+
 import re
 import secrets
 from datetime import UTC, datetime, timedelta
@@ -35,19 +41,29 @@ from app.modules.orders.schemas import (
 )
 from app.modules.users.models import User, UserRole
 
+# Bảng chữ cái tạo mã đơn: bỏ I, O, 0, 1 để tránh nhầm khi đọc.
 _CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-# A pending order older than this is "stale" (header badge "Chờ hơn 1 ngày").
+# Đơn `pending` cũ hơn ngưỡng này (giờ) bị coi là "quá hạn" (huy hiệu "Chờ hơn 1 ngày").
 STALE_PENDING_HOURS = 24
 
 
 def generate_code() -> str:
-    """Human readable and effectively unique, e.g. BS261104-7K3QX2 (DB unique as backstop)."""
+    """Sinh mã đơn dễ đọc, gần như không trùng, dạng BS<yymmdd>-<6 ký tự> (vd BS261104-7K3QX2).
+
+    Cột `orders.code` có ràng buộc unique làm lưới an toàn cuối cùng.
+    """
     suffix = "".join(secrets.choice(_CODE_ALPHABET) for _ in range(6))
     return f"BS{datetime.now(UTC):%y%m%d}-{suffix}"
 
 
 async def place_order(session: AsyncSession, user: User, data: PlaceOrderIn) -> OrderDetail:
-    """Cart -> order, atomically (the caller's transaction)."""
+    """Tạo đơn hàng từ giỏ của người dùng, nguyên tử trong transaction của request.
+
+    Các bước: lấy giỏ -> kiểm tra sách còn hiển thị -> tạo đơn `pending` -> giữ hàng qua
+    `Inventory.allocate` -> ghi order item với giá tại thời điểm đặt -> tính tổng tiền ->
+    ghi lịch sử trạng thái -> xóa giỏ.
+    Ném CartEmpty (giỏ trống), BookUnavailable (sách bị ẩn/xóa), OutOfStock (không đủ hàng).
+    """
     cart = await cart_service.get_or_create_cart(session, user)
     cart_items = list(await session.scalars(select(CartItem).where(CartItem.cart_id == cart.id)))
 
@@ -77,7 +93,7 @@ async def place_order(session: AsyncSession, user: User, data: PlaceOrderIn) -> 
         note=data.note,
     )
     session.add(order)
-    await session.flush()  # need the id as the allocation owner
+    await session.flush()  # cần id của đơn để làm chủ của phần giữ hàng
 
     inventory = Inventory(session)
     await inventory.allocate(
@@ -106,7 +122,12 @@ async def transition(
     session: AsyncSession, order_id: int, to: OrderStatus, actor: User,
     reason: str | None = None,
 ) -> OrderDetail:
-    """Only place that changes `order.status`."""
+    """Đổi trạng thái đơn: nơi DUY NHẤT được sửa `order.status`.
+
+    Khóa dòng đơn, kiểm tra bước chuyển hợp lệ (`is_legal`) và đủ quyền (`may_transition`),
+    cập nhật tồn kho (xác nhận -> trừ kho, hủy -> hoàn kho), rồi ghi `order_status_history`.
+    `reason` chỉ dùng khi hủy. Ném NotFound / InvalidTransition / Forbidden / OutOfStock.
+    """
     order = await session.scalar(
         select(Order).where(Order.id == order_id).with_for_update()
         .execution_options(populate_existing=True)
@@ -124,7 +145,7 @@ async def transition(
 
     inventory = Inventory(session)
     owner = OrderOwner(order.id)
-    # Inventory looks at the current (pre-change) status, so call it first.
+    # Inventory dựa vào trạng thái hiện tại (trước khi đổi) nên phải gọi nó trước.
     if to == OrderStatus.confirmed:
         await inventory.commit(owner)
     elif to == OrderStatus.cancelled:
@@ -140,12 +161,18 @@ async def transition(
 
 
 def _detail(order: Order, viewer: User) -> OrderDetail:
+    """Chuyển Order thành OrderDetail và gắn các bước chuyển mà `viewer` được phép làm."""
     detail = OrderDetail.model_validate(order)
     detail.allowed_transitions = state_machine.allowed_targets(viewer.role, order.status)
     return detail
 
 
 async def get_order(session: AsyncSession, order_id: int, viewer: User) -> OrderDetail:
+    """Chi tiết một đơn. Người mua chỉ xem được đơn của mình (đơn người khác -> NotFound).
+
+    Với admin: kèm email người mua và, nếu đơn còn `pending`, đánh dấu `short` cho các dòng thiếu
+    hàng.
+    """
     order = await session.scalar(
         select(Order).where(Order.id == order_id)
         .options(selectinload(Order.items), selectinload(Order.history))
@@ -163,6 +190,7 @@ async def get_order(session: AsyncSession, order_id: int, viewer: User) -> Order
     return detail
 
 
+# Cách sắp xếp danh sách đơn của admin.
 _SORTS = {
     OrderSort.newest: (Order.created_at.desc(), Order.id.desc()),
     OrderSort.oldest: (Order.created_at.asc(), Order.id.asc()),
@@ -171,7 +199,9 @@ _SORTS = {
 
 
 def _search_clause(term: str):
-    """Code, recipient (accent-insensitive) or, with >= 3 digits, phone."""
+    """Điều kiện tìm đơn: theo mã, tên người nhận (không phân biệt dấu) hoặc số điện thoại (từ 3 chữ
+    số).
+    """
     unaccent = func.immutable_unaccent
     clauses = [
         Order.code.icontains(term, autoescape=True),
@@ -186,12 +216,17 @@ def _search_clause(term: str):
 
 
 def _escape_like(term: str) -> str:
+    """Thoát các ký tự đặc biệt của LIKE (`/`, `%`, `_`) với ký tự thoát là `/`."""
     return term.replace("/", "//").replace("%", "/%").replace("_", "/_")
 
 
 async def list_orders(
     session: AsyncSession, flt: OrderFilter, params: PageParams
 ) -> Page[AdminOrderSummary]:
+    """Danh sách đơn cho admin: lọc theo trạng thái / người mua / từ khóa, sắp xếp, phân trang.
+
+    Mỗi dòng có `copies` (tổng số cuốn) và `has_shortage` (đơn pending đang thiếu hàng).
+    """
     stmt = select(Order)
     if flt.status:
         stmt = stmt.where(Order.status == flt.status)
@@ -220,7 +255,9 @@ async def list_orders(
 
 
 async def status_counts(session: AsyncSession) -> OrderStatusCounts:
-    """Global counts per status (ignores list filters) + stale pending orders."""
+    """Đếm đơn theo từng trạng thái (toàn hệ thống, không phụ thuộc bộ lọc) + số đơn pending quá
+    hạn.
+    """
     counts = OrderStatusCounts()
     for status, n in await session.execute(
         select(Order.status, func.count()).group_by(Order.status)

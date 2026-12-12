@@ -1,4 +1,4 @@
-"""Read-only aggregates for the admin inventory home."""
+"""Số liệu tổng hợp chỉ-đọc cho trang chủ kho của admin."""
 
 from datetime import datetime, time, timedelta, timezone
 
@@ -11,13 +11,17 @@ from app.modules.reports.schemas import InventoryOverview
 
 
 def _week_start_utc() -> datetime:
-    """Monday 00:00 UTC for intake_this_week."""
+    """Thứ Hai 00:00 UTC của tuần hiện tại, mốc để tính `intake_this_week`."""
     today = datetime.now(timezone.utc).date()
     start = today - timedelta(days=today.weekday())
     return datetime.combine(start, time.min, tzinfo=timezone.utc)
 
 
 async def inventory_overview(session: AsyncSession) -> InventoryOverview:
+    """Tổng quan kho: tổng số cuốn/đầu sách, số thể loại, giá trị tồn kho ước tính, số cuốn tình
+    trạng tốt (>= 80%),
+    sách nhập trong tuần, số đầu sách theo trạng thái (còn hàng / hết hàng / ẩn) và số đơn đang chờ.
+    """
     total_copies = int(
         await session.scalar(select(func.coalesce(func.sum(Book.quantity), 0))) or 0
     )

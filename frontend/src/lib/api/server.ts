@@ -3,8 +3,8 @@ import { createApi, SERVER_API_URL } from "./client";
 import { parseApiError } from "./errors";
 
 /**
- * Typed client for Server Components / route handlers.
- * Forwards the incoming request cookies to the API. No refresh (cannot set cookies here).
+ * Client có kiểu cho Server Components / route handler.
+ * Chuyển tiếp cookie của request tới API, luôn `no-store`. Không refresh được vì không đặt được cookie.
  */
 export async function serverApi() {
   const cookie = (await cookies()).toString();
@@ -17,8 +17,8 @@ export async function serverApi() {
 }
 
 /**
- * Like serverApi but without cookies, for public catalog pages.
- * Pass `revalidate` (seconds) to cache; omit it to always fetch fresh data (no-store).
+ * Giống serverApi nhưng không gửi cookie, dùng cho trang danh mục công khai.
+ * Truyền `revalidate` (giây) để cache (ISR); bỏ trống thì luôn lấy dữ liệu mới (no-store).
  */
 export function publicApi(revalidate?: number) {
   return createApi(async (req) => {

@@ -8,23 +8,11 @@ export const HOME_BOOK_TABS = [
 
 export type HomeBookTabId = (typeof HOME_BOOK_TABS)[number]["id"];
 
-/** Rare-edition price floor (VND); tune here without API changes. */
-export const HOME_RARE_PRICE_MIN = 500_000;
-
+/** Điều kiện gọi `GET /api/v1/books` cho từng tab ở trang chủ. */
 export function homeBookQuery(tabId: HomeBookTabId): BookQuery {
   switch (tabId) {
     case "featured":
       return { sort: "newest", in_stock: true, page: 1, size: 8 };
-    case "newest":
-      return { sort: "newest", in_stock: true, page: 2, size: 8 };
-    case "rare":
-      return {
-        sort: "price_desc",
-        in_stock: true,
-        page: 1,
-        size: 8,
-        price_min: HOME_RARE_PRICE_MIN,
-      };
     case "under100k":
       return {
         sort: "price_asc",

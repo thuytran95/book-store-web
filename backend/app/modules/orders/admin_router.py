@@ -20,6 +20,7 @@ router = APIRouter(
 )
 
 
+# GET /admin/orders: lọc theo trạng thái / người mua / từ khóa, sắp xếp, phân trang.
 @router.get("", response_model=Page[AdminOrderSummary])
 async def list_orders(
     session: SessionDep,
@@ -34,16 +35,19 @@ async def list_orders(
     return await service.list_orders(session, flt, params)
 
 
+# GET /admin/orders/counts: số đơn theo trạng thái + đơn pending quá 24 giờ.
 @router.get("/counts", response_model=OrderStatusCounts)
 async def status_counts(session: SessionDep):
     return await service.status_counts(session)
 
 
+# GET /admin/orders/{id}: chi tiết đơn (kèm email người mua, dòng thiếu hàng).
 @router.get("/{order_id}", response_model=OrderDetail)
 async def get_order(order_id: int, admin: AdminUser, session: SessionDep):
     return await service.get_order(session, order_id, admin)
 
 
+# POST /admin/orders/{id}/transition: chuyển trạng thái (xác nhận trừ kho, hủy hoàn kho).
 @router.post("/{order_id}/transition", response_model=OrderDetail)
 async def transition(order_id: int, body: TransitionIn, admin: AdminUser, session: SessionDep):
     return await service.transition(session, order_id, body.to, admin, body.reason)

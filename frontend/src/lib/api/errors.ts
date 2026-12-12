@@ -1,6 +1,7 @@
+/** Một lỗi validate của trường: `loc` là đường dẫn trường, `msg` là nội dung lỗi. */
 export type FieldError = { loc: (string | number)[]; msg: string; type: string };
 
-/** Error envelope returned by the backend: `{ error: { code, message, details } }`. */
+/** Lỗi backend trả về dạng `{ error: { code, message, details } }`. Giao diện dựa vào `code`. */
 export class ApiError extends Error {
   readonly code: string;
   readonly status: number;
@@ -19,7 +20,7 @@ export class ApiError extends Error {
     this.details = details;
   }
 
-  /** Per-field validation errors (VALIDATION_ERROR), keyed by the last `loc` segment. */
+  /** Lỗi theo từng trường (VALIDATION_ERROR), khóa là phần cuối của `loc`. */
   get fieldErrors(): Record<string, string> {
     const fields = this.details.fields as FieldError[] | undefined;
     const out: Record<string, string> = {};
@@ -31,14 +32,17 @@ export class ApiError extends Error {
   }
 }
 
+/** Kiểm tra giá trị bắt được có phải `ApiError` không. */
 export function isApiError(e: unknown): e is ApiError {
   return e instanceof ApiError;
 }
 
+/** True nếu `e` là `ApiError` có `code` nằm trong danh sách (vd `hasCode(e, "OUT_OF_STOCK")`). */
 export function hasCode(e: unknown, ...codes: string[]): boolean {
   return isApiError(e) && codes.includes(e.code);
 }
 
+/** Đọc phản hồi lỗi thành `ApiError`; không đọc được JSON thì tạo mã `HTTP_<status>`. */
 export async function parseApiError(res: Response): Promise<ApiError> {
   try {
     const body = await res.json();
@@ -47,7 +51,7 @@ export async function parseApiError(res: Response): Promise<ApiError> {
       return new ApiError(err.code, err.message ?? err.code, res.status, err.details ?? {});
     }
   } catch {
-    // fall through to generic error
+    // không phải JSON hợp lệ: rơi xuống lỗi chung bên dưới
   }
   return new ApiError(`HTTP_${res.status}`, res.statusText || "Request failed", res.status);
 }

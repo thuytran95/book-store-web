@@ -1,5 +1,8 @@
 "use client";
 
+// Hook TanStack Query cho khu quản trị: sách, ảnh, thể loại, tác giả, đơn hàng, người dùng.
+// Mỗi mutation tự làm mới các khóa cache liên quan; lỗi hiển thị qua `errorMessage` (theo `ApiError.code`).
+
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api/client";
@@ -19,14 +22,16 @@ export type BookBulkAction = S["BookBulkAction"];
 export type BookBulkResult = S["BookBulkResult"];
 export type StockStatus = S["StockStatus"];
 
+/** Làm mới (invalidate) các khóa cache cấp một theo tên, vd `invalidate(qc, "admin", "books")`. */
 const invalidate = (qc: ReturnType<typeof useQueryClient>, ...keys: string[]) =>
   Promise.all(keys.map((k) => qc.invalidateQueries({ queryKey: [k] })));
 
-/** Shop-side book caches (`useBookQuery`, `useBook`, home tabs) touched by admin book edits. */
+/** Các cache sách phía cửa hàng (`useBookQuery`, `useBook`, tab trang chủ) bị ảnh hưởng khi admin sửa sách. */
 const SHOP_BOOK_KEYS = ["books", "book", "home-books"];
 
 // ---------------------------------------------------------------- Books
 
+/** Bộ lọc danh sách sách của admin (chữ, thể loại, tác giả, độ mới, tình trạng kho, sắp xếp, phân trang). */
 export type AdminBookFilters = {
   text?: string;
   category?: string;
@@ -41,6 +46,7 @@ export type AdminBookFilters = {
   size?: number;
 };
 
+/** Số liệu tổng quan kho cho trang chủ admin. */
 export function useInventoryOverview() {
   return useQuery({
     queryKey: ["admin", "inventory", "overview"],
@@ -51,6 +57,7 @@ export function useInventoryOverview() {
   });
 }
 
+/** Danh sách sách cho admin (giữ dữ liệu trang cũ khi đổi bộ lọc). */
 export function useAdminBooks(filters: AdminBookFilters = {}) {
   return useQuery({
     queryKey: ["admin", "books", filters],
@@ -62,6 +69,7 @@ export function useAdminBooks(filters: AdminBookFilters = {}) {
   });
 }
 
+/** Chi tiết một sách cho admin (chỉ chạy khi có id). */
 export function useAdminBook(id: number | undefined) {
   return useQuery({
     queryKey: ["admin", "book", id],
@@ -75,7 +83,7 @@ export function useAdminBook(id: number | undefined) {
   });
 }
 
-/** Create (no `id`) or update (with `id`). Stock quantity is create-only. */
+/** Tạo sách (không có `id`) hoặc cập nhật (có `id`); làm mới cache admin, cửa hàng và tổng quan kho. */
 export function useSaveBook() {
   const qc = useQueryClient();
   return useMutation({
@@ -98,7 +106,7 @@ export function useSaveBook() {
   });
 }
 
-/** Returns `{ deleted, hidden }`: books with order history are hidden instead of deleted. */
+/** Xóa sách; trả về `{ deleted, hidden }` - sách đã có trong đơn hàng chỉ bị ẩn chứ không xóa. */
 export function useDeleteBook() {
   const qc = useQueryClient();
   return useMutation({
@@ -119,7 +127,7 @@ export function useDeleteBook() {
 type BookPage = S["Page_BookAdminRead_"];
 type BooksSnapshot = [readonly unknown[], BookPage | undefined][];
 
-/** Optimistically patches one book in every cached admin list; returns the snapshot for rollback. */
+/** Cập nhật lạc quan một sách trong mọi danh sách admin đang cache; trả về bản chụp để hoàn tác khi lỗi. */
 async function patchCachedBook(
   qc: ReturnType<typeof useQueryClient>,
   id: number,
@@ -135,17 +143,19 @@ async function patchCachedBook(
   return snapshot;
 }
 
+/** Khôi phục các danh sách từ bản chụp (dùng khi mutation lỗi). */
 function restoreBooks(qc: ReturnType<typeof useQueryClient>, snapshot?: BooksSnapshot) {
   snapshot?.forEach(([key, data]) => qc.setQueryData(key, data));
 }
 
+/** Làm mới cache admin, cache cửa hàng và tổng quan kho sau khi tồn kho / hiển thị thay đổi. */
 const refreshInventory = (qc: ReturnType<typeof useQueryClient>) =>
   Promise.all([
     invalidate(qc, "admin", ...SHOP_BOOK_KEYS),
     qc.invalidateQueries({ queryKey: ["admin", "inventory", "overview"] }),
   ]);
 
-/** Show/hide on the shop. Optimistic; rolls back on error (caller shows the toast). */
+/** Hiện/ẩn sách trên cửa hàng. Lạc quan; lỗi thì hoàn tác (nơi gọi tự hiện thông báo). */
 export function useToggleVisible() {
   const qc = useQueryClient();
   return useMutation({
@@ -163,8 +173,8 @@ export function useToggleVisible() {
 }
 
 /**
- * Inline stock edit. Optimistic; on error rolls back and toasts
- * (`QUANTITY_BELOW_PENDING` → "Không thể giảm dưới số bản đang chờ xác nhận."). No success toast.
+ * Sửa tồn kho ngay trên dòng. Lạc quan; lỗi thì hoàn tác và báo
+ * (`QUANTITY_BELOW_PENDING` -> "Không thể giảm dưới số bản đang chờ xác nhận."). Thành công không báo.
  */
 export function useSetBookQuantity() {
   const qc = useQueryClient();
@@ -185,7 +195,7 @@ export function useSetBookQuantity() {
   });
 }
 
-/** Hide / show / delete many books in one request. Returns `{ updated, deleted, hidden }`. */
+/** Ẩn / hiện / xóa nhiều sách trong một request. Trả về `{ updated, deleted, hidden }`. */
 export function useBulkBooks() {
   const qc = useQueryClient();
   return useMutation({
@@ -197,6 +207,7 @@ export function useBulkBooks() {
   });
 }
 
+/** Tải một ảnh lên cho sách (gửi multipart/form-data). */
 export function useUploadBookImage() {
   const qc = useQueryClient();
   return useMutation({
@@ -214,6 +225,7 @@ export function useUploadBookImage() {
   });
 }
 
+/** Xóa một ảnh của sách. */
 export function useDeleteBookImage() {
   const qc = useQueryClient();
   return useMutation({
@@ -226,7 +238,7 @@ export function useDeleteBookImage() {
   });
 }
 
-/** `ids` is the full permutation of the book's image ids; index is the new position. */
+/** Đổi thứ tự ảnh: `ids` là toàn bộ id ảnh của sách theo thứ tự mới (vị trí trong mảng = thứ tự). */
 export function useReorderBookImages() {
   const qc = useQueryClient();
   return useMutation({
@@ -243,6 +255,7 @@ export function useReorderBookImages() {
 
 // ---------------------------------------------------------------- Categories
 
+/** Danh sách thể loại cho admin. */
 export function useAdminCategories() {
   return useQuery({
     queryKey: ["admin", "categories"],
@@ -253,7 +266,7 @@ export function useAdminCategories() {
   });
 }
 
-/** Create (no `id`) or rename. Errors: CATEGORY_EXISTS. */
+/** Tạo thể loại (không có `id`) hoặc đổi tên. Lỗi: CATEGORY_EXISTS. */
 export function useSaveCategory() {
   const qc = useQueryClient();
   return useMutation({
@@ -272,7 +285,7 @@ export function useSaveCategory() {
   });
 }
 
-/** Errors: CATEGORY_NOT_EMPTY (retry with `moveTo`), INVALID_MOVE_TARGET. */
+/** Xóa thể loại. Lỗi: CATEGORY_NOT_EMPTY (thử lại kèm `moveTo`), INVALID_MOVE_TARGET. */
 export function useDeleteCategory() {
   const qc = useQueryClient();
   return useMutation({
@@ -287,6 +300,7 @@ export function useDeleteCategory() {
 
 // ---------------------------------------------------------------- Authors
 
+/** Trả về `value` sau khi nó ngừng đổi `ms` mili giây (giảm số lần gọi API khi gõ). */
 export function useDebouncedValue<T>(value: T, ms = 300): T {
   const [debounced, setDebounced] = useState(value);
   useEffect(() => {
@@ -296,8 +310,10 @@ export function useDebouncedValue<T>(value: T, ms = 300): T {
   return debounced;
 }
 
+/** Bộ lọc danh sách tác giả. */
 export type AdminAuthorFilters = { q?: string; page?: number; size?: number };
 
+/** Danh sách tác giả (tìm theo tên, phân trang). */
 export function useAdminAuthors(filters: AdminAuthorFilters = {}) {
   return useQuery({
     queryKey: ["admin", "authors", filters],
@@ -311,6 +327,7 @@ export function useAdminAuthors(filters: AdminAuthorFilters = {}) {
   });
 }
 
+/** Một tác giả theo id (chỉ chạy khi có id). */
 export function useAdminAuthor(id: number | undefined) {
   return useQuery({
     queryKey: ["admin", "authors", "one", id],
@@ -324,7 +341,7 @@ export function useAdminAuthor(id: number | undefined) {
   });
 }
 
-/** Picker search: first 20 matches for a (debounced) query. */
+/** Ô chọn tác giả: 20 kết quả đầu cho từ khóa (đã debounce). */
 export function useAuthorOptions(q: string, enabled = true) {
   const term = useDebouncedValue(q.trim(), 300);
   return useQuery({
@@ -340,7 +357,7 @@ export function useAuthorOptions(q: string, enabled = true) {
   });
 }
 
-/** Create (no `id`) or update. Errors: AUTHOR_EXISTS. */
+/** Tạo tác giả (không có `id`) hoặc cập nhật. Lỗi: AUTHOR_EXISTS. */
 export function useSaveAuthor() {
   const qc = useQueryClient();
   return useMutation({
@@ -356,12 +373,12 @@ export function useSaveAuthor() {
       });
       return data!;
     },
-    // A rename changes the books' author text too.
+    // Đổi tên tác giả làm tên hiển thị trên các sách của họ đổi theo.
     onSuccess: () => invalidate(qc, "admin", ...SHOP_BOOK_KEYS),
   });
 }
 
-/** Errors: AUTHOR_IN_USE (retry with `mergeInto`), INVALID_MERGE_TARGET. */
+/** Xóa tác giả. Lỗi: AUTHOR_IN_USE (thử lại kèm `mergeInto` để gộp sách), INVALID_MERGE_TARGET. */
 export function useDeleteAuthor() {
   const qc = useQueryClient();
   return useMutation({
@@ -382,6 +399,7 @@ export type OrderItemRead = S["OrderItemRead"];
 export type OrderStatusCounts = S["OrderStatusCounts"];
 export type OrderSort = S["OrderSort"];
 
+/** Bộ lọc danh sách đơn của admin (trạng thái, người mua, từ khóa, sắp xếp, phân trang). */
 export type AdminOrderFilters = {
   status?: OrderStatus;
   user_id?: number;
@@ -391,6 +409,7 @@ export type AdminOrderFilters = {
   size?: number;
 };
 
+/** Danh sách đơn hàng cho admin; mỗi dòng có `has_shortage` khi đơn pending thiếu hàng. */
 export function useAdminOrders(filters: AdminOrderFilters = {}) {
   return useQuery({
     queryKey: ["admin", "orders", filters],
@@ -413,7 +432,7 @@ export function useAdminOrders(filters: AdminOrderFilters = {}) {
   });
 }
 
-/** Global per-status counts (ignores search) + `stale_pending` (pending > 24 h). */
+/** Số đơn theo từng trạng thái (không phụ thuộc tìm kiếm) + `stale_pending` (đơn pending quá 24 giờ). */
 export function useAdminOrderCounts() {
   return useQuery({
     queryKey: ["admin", "orders", "counts"],
@@ -424,7 +443,7 @@ export function useAdminOrderCounts() {
   });
 }
 
-/** Disabled while `id` is empty so the drawer can mount closed. */
+/** Chi tiết một đơn; không chạy khi chưa có `id` để ngăn kéo có thể gắn sẵn ở trạng thái đóng. */
 export function useAdminOrder(id: number | null | undefined) {
   return useQuery({
     queryKey: ["admin", "order", id],
@@ -439,9 +458,9 @@ export function useAdminOrder(id: number | null | undefined) {
 }
 
 /**
- * Only offer `allowed_transitions` from the order. Errors (`OUT_OF_STOCK` on a race,
- * `INVALID_TRANSITION` when someone else moved it) are toasted here; the refetch on settle
- * then disables / updates the buttons. `pendingId` = order currently being moved.
+ * Đổi trạng thái đơn; giao diện chỉ nên đưa ra các bước trong `allowed_transitions` của đơn.
+ * Lỗi (`OUT_OF_STOCK` khi tranh chấp, `INVALID_TRANSITION` khi người khác đã đổi) được báo tại đây;
+ * lần tải lại sau đó sẽ cập nhật/vô hiệu nút. `pendingId` = id đơn đang được xử lý.
  */
 export function useTransitionOrder() {
   const qc = useQueryClient();
@@ -457,12 +476,12 @@ export function useTransitionOrder() {
     onError: (e) => toast.error(errorMessage(e, ADMIN_ORDER_TRANSITION_MESSAGES)),
     onSettled: () =>
       Promise.all([
-        // list + counts
+        // danh sách + số đếm
         qc.invalidateQueries({ queryKey: ["admin", "orders"] }),
         qc.invalidateQueries({ queryKey: ["admin", "order"] }),
         qc.invalidateQueries({ queryKey: ["admin", "books"] }),
         qc.invalidateQueries({ queryKey: ["admin", "book"] }),
-        // sidebar pending badge, stock numbers
+        // huy hiệu đơn chờ ở sidebar và số tồn kho
         qc.invalidateQueries({ queryKey: ["admin", "inventory", "overview"] }),
       ]),
   });
@@ -476,6 +495,7 @@ export type UserCounts = S["UserCounts"];
 export type UserStatusFilter = S["UserStatusFilter"];
 type AdminUserPage = S["Page_AdminUserRead_"];
 
+/** Bộ lọc danh sách người dùng (trạng thái, từ khóa, phân trang). */
 export type AdminUserFilters = {
   status?: UserStatusFilter;
   q?: string;
@@ -483,6 +503,7 @@ export type AdminUserFilters = {
   size: number;
 };
 
+/** Danh sách người dùng cho admin (tìm theo tên / email / số điện thoại). */
 export function useAdminUsers(filters: AdminUserFilters) {
   return useQuery({
     queryKey: ["admin", "users", filters],
@@ -503,7 +524,7 @@ export function useAdminUsers(filters: AdminUserFilters) {
   });
 }
 
-/** Global counts (ignore search/status): all, active, locked, new_this_week. */
+/** Số tài khoản toàn hệ thống (không phụ thuộc tìm kiếm/lọc): all, active, locked, new_this_week. */
 export function useAdminUserCounts() {
   return useQuery({
     queryKey: ["admin", "users", "counts"],
@@ -515,9 +536,9 @@ export function useAdminUserCounts() {
 }
 
 /**
- * Lock / unlock. Patches the row in cached list pages, then refetches list + counts.
- * Errors: CANNOT_LOCK_SELF, CANNOT_LOCK_ADMIN, NOT_FOUND (toast, list refetched).
- * `savingId` = id of the user being saved, for a per-row spinner.
+ * Khóa / mở khóa tài khoản. Cập nhật ngay dòng trong các trang danh sách đã cache rồi tải lại danh sách + số đếm.
+ * Lỗi: CANNOT_LOCK_SELF, CANNOT_LOCK_ADMIN, NOT_FOUND (báo lỗi, tải lại danh sách).
+ * `savingId` = id người dùng đang lưu, để hiện vòng quay trên đúng dòng.
  */
 export function useSetUserLocked() {
   const qc = useQueryClient();

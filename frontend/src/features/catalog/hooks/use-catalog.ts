@@ -7,8 +7,10 @@ import { api } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { parseBookQuery, toApiQuery, toSearchParams, type BookQuery } from "@/lib/book-query";
 
+/** Một trang kết quả danh sách sách. */
 export type BookPage = components["schemas"]["Page_BookCard_"];
 
+/** Danh sách thể loại (cache 5 phút vì ít thay đổi). */
 export function useCategories() {
   return useQuery({
     queryKey: ["categories"],
@@ -21,12 +23,13 @@ export function useCategories() {
 }
 
 /**
- * Filters live in the URL. `setFilters` merges and resets to page 1 (unless `page` is given).
- * Text input should call `setText` (debounced) instead of `setFilters`.
+ * Bộ lọc sách lưu trên URL. `setFilters` gộp thay đổi và quay về trang 1 (trừ khi truyền `page`).
+ * Ô nhập chữ dùng `textInput` / `setTextInput` (có debounce 350 ms) thay vì `setFilters`.
+ * Có `initial` (trang đầu do server render) thì dùng làm dữ liệu ban đầu khi URL còn khớp.
  */
 export function useBookQuery(
   basePath?: string,
-  /** Server-fetched first page; used only while the URL still matches `initial.query`. */
+  /** Trang đầu lấy từ server; chỉ dùng khi URL còn khớp `initial.query`. */
   initial?: { query: BookQuery; data: BookPage },
 ) {
   const router = useRouter();
@@ -50,7 +53,7 @@ export function useBookQuery(
 
   const setPage = useCallback((page: number) => push({ ...filters, page }), [filters, push]);
 
-  // Debounced text box state, synced from URL when it changes externally.
+  // Trạng thái ô tìm kiếm có debounce, đồng bộ lại từ URL khi URL đổi từ bên ngoài.
   const [textInput, setTextInput] = useState(filters.text ?? "");
   useEffect(() => setTextInput(filters.text ?? ""), [filters.text]);
   useEffect(() => {
@@ -85,6 +88,7 @@ export function useBookQuery(
   };
 }
 
+/** Chi tiết một cuốn sách theo slug. */
 export function useBook(slug: string) {
   return useQuery({
     queryKey: ["book", slug],

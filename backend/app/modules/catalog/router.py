@@ -17,6 +17,8 @@ from app.modules.catalog.schemas import (
 router = APIRouter(tags=["catalog"])
 
 
+# Gom các tham số query (?text, ?category, ?price_min, ?sort, ?page...) thành BookQuery dùng chung
+# cho khách và admin.
 def book_query(
     text: str | None = None,
     category: str | None = None,
@@ -44,16 +46,19 @@ def book_query(
 BookQueryDep = Annotated[BookQuery, Depends(book_query)]
 
 
+# GET /categories: danh sách thể loại kèm số sách.
 @router.get("/categories", response_model=list[CategoryRead])
 async def list_categories(session: SessionDep):
     return await service.list_categories(session)
 
 
+# GET /books: tìm / lọc / sắp xếp / phân trang sách đang hiển thị.
 @router.get("/books", response_model=Page[BookCard])
 async def list_books(session: SessionDep, q: BookQueryDep):
     return await service.search_books(session, q)
 
 
+# GET /books/{slug}: chi tiết một cuốn sách.
 @router.get("/books/{slug}", response_model=BookDetail)
 async def get_book(slug: str, session: SessionDep):
     return await service.get_book(session, slug)

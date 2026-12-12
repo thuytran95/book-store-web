@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSetBookQuantity } from "./use-admin";
 
+/** Chờ bao lâu (ms) sau lần bấm cuối thì mới lưu số lượng. */
 const SAVE_DELAY_MS = 500;
 
 /**
- * Local stepper value for one book. Repeated clicks are merged: the value is saved once,
- * `SAVE_DELAY_MS` after the last change, and only if it differs from the saved quantity.
+ * Giá trị bộ tăng/giảm số lượng cục bộ cho một sách. Nhiều lần bấm liên tiếp được gộp: chỉ lưu một lần,
+ * `SAVE_DELAY_MS` sau lần đổi cuối và chỉ khi khác số lượng đã lưu.
  */
 export function useQuantityDraft(id: number, saved: number) {
   const mutation = useSetBookQuantity();
@@ -15,7 +16,7 @@ export function useQuantityDraft(id: number, saved: number) {
   const timer = useRef<number | undefined>(undefined);
   const pendingSave = useRef(false);
 
-  // Follow the server value (refetch, rollback) unless a save is queued.
+  // Theo giá trị từ server (tải lại, hoàn tác) trừ khi đang có một lần lưu chờ chạy.
   useEffect(() => {
     if (!pendingSave.current) setDraft(saved);
   }, [saved]);

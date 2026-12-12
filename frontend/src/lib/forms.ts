@@ -2,8 +2,8 @@ import type { FieldValues, Path, UseFormSetError } from "react-hook-form";
 import { isApiError } from "./api/errors";
 
 /**
- * Maps server VALIDATION_ERROR field errors onto react-hook-form fields.
- * Returns true if at least one field error was applied.
+ * Gán lỗi VALIDATION_ERROR (422) của server vào các trường của react-hook-form.
+ * Trả về true nếu gán được ít nhất một lỗi (để biết có cần hiện toast chung hay không).
  */
 export function applyServerErrors<T extends FieldValues>(
   error: unknown,
