@@ -61,7 +61,6 @@ class Book(Base, TimestampMixin):
     )
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     slug: Mapped[str] = mapped_column(String(280), unique=True, nullable=False)
-    # One author per book (optional).
     author_id: Mapped[int | None] = mapped_column(
         ForeignKey("authors.id", ondelete="RESTRICT"), index=True
     )
@@ -70,7 +69,6 @@ class Book(Base, TimestampMixin):
     price: Mapped[int] = mapped_column(BigInteger, nullable=False)
     condition_pct: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
-    # Only the `inventory` module may change quantity after creation.
     quantity: Mapped[int] = mapped_column(default=1, nullable=False)
     is_visible: Mapped[bool] = mapped_column(
         Boolean, default=True, server_default=text("true"), nullable=False

@@ -86,14 +86,27 @@ export function InventoryToolbar({
 
   const chips: { key: string; text: string; onClear: () => void }[] = [];
   if (search.trim()) {
-    chips.push({ key: "q", text: `Từ khóa: ${search.trim()}`, onClear: () => onSearchChange("") });
+    chips.push({
+      key: "q",
+      text: `Từ khóa: ${search.trim()}`,
+      onClear: () => onSearchChange(""),
+    });
   }
   if (authorName !== undefined) {
-    chips.push({ key: "author", text: `Tác giả: ${authorName}`, onClear: onClearAuthor });
+    chips.push({
+      key: "author",
+      text: `Tác giả: ${authorName}`,
+      onClear: onClearAuthor,
+    });
   }
   if (categorySlug) {
-    const name = categories.find((c) => c.slug === categorySlug)?.name ?? categorySlug;
-    chips.push({ key: "cat", text: `Thể loại: ${name}`, onClear: () => onCategoryChange("") });
+    const name =
+      categories.find((c) => c.slug === categorySlug)?.name ?? categorySlug;
+    chips.push({
+      key: "cat",
+      text: `Thể loại: ${name}`,
+      onClear: () => onCategoryChange(""),
+    });
   }
   if (conditionKey) {
     chips.push({
@@ -104,7 +117,10 @@ export function InventoryToolbar({
   }
 
   return (
-    <section aria-label="Tìm kiếm và lọc" className="flex flex-col gap-space-sm">
+    <section
+      aria-label="Tìm kiếm và lọc"
+      className="flex flex-col gap-space-sm"
+    >
       <div className="flex items-center gap-space-xs">
         <label className="relative min-w-0 flex-1">
           <span className="sr-only">Tìm sách</span>
@@ -117,11 +133,13 @@ export function InventoryToolbar({
             autoComplete="off"
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Tìm theo tên sách, tác giả hoặc mã MS-…"
+            placeholder="Tìm theo tên sách, tác giả"
             className="h-11 w-full rounded-full bg-surface-container-lowest pl-11 pr-4 text-body-md text-on-surface shadow-pod outline-none transition-shadow placeholder:text-on-surface-variant focus:ring-2 focus:ring-primary/20"
           />
         </label>
-        <div className="hidden items-center gap-space-xs md:flex">{selects(false)}</div>
+        <div className="hidden items-center gap-space-xs md:flex">
+          {selects(false)}
+        </div>
         <button
           type="button"
           onClick={() => setSheetOpen(true)}
@@ -166,10 +184,16 @@ export function InventoryToolbar({
       )}
 
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent side="bottom" showCloseButton={false} className="rounded-t-[1.5rem] p-space-lg">
+        <SheetContent
+          side="bottom"
+          showCloseButton={false}
+          className="rounded-t-[1.5rem] p-space-lg"
+        >
           <div className="mx-auto h-1 w-10 rounded-full bg-outline-variant" />
           <div className="flex items-center justify-between">
-            <SheetTitle className="text-headline-sm text-on-surface">Lọc sách</SheetTitle>
+            <SheetTitle className="text-headline-sm text-on-surface">
+              Lọc sách
+            </SheetTitle>
             <button
               type="button"
               onClick={onReset}
@@ -211,7 +235,11 @@ function FilterSelect({
 }) {
   return (
     <label className={cn("relative", full ? "block w-full" : "shrink-0")}>
-      <span className={full ? "mb-1 block text-label-md text-on-surface-variant" : "sr-only"}>
+      <span
+        className={
+          full ? "mb-1 block text-label-md text-on-surface-variant" : "sr-only"
+        }
+      >
         {label}
       </span>
       <span className="relative block">
